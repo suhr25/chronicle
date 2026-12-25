@@ -11,8 +11,8 @@ import (
 	"github.com/suhr25/chronicle/internal/config"
 )
 
-// HTTPServer is a lifecycle-managed HTTP listener. The scaffold exposes health
-// endpoints; later revisions attach ingest and query handlers to the same mux.
+// HTTPServer is a lifecycle-managed HTTP listener. Health endpoints are always
+// registered; ingest and query handlers attach to the same mux.
 type HTTPServer struct {
 	cfg    config.ServerConfig
 	log    *slog.Logger
@@ -52,6 +52,9 @@ func (s *HTTPServer) Addr() string {
 
 // Handler returns the HTTP handler, useful for tests.
 func (s *HTTPServer) Handler() http.Handler { return s.mux }
+
+// Mux returns the server mux so other components can register routes.
+func (s *HTTPServer) Mux() *http.ServeMux { return s.mux }
 
 // Start implements Component.
 func (s *HTTPServer) Start(ctx context.Context) error {

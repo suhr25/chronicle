@@ -65,14 +65,26 @@ func (c Config) Validate() error {
 		errs = append(errs, "storage.compaction_max_span must be greater than or equal to 0")
 	}
 
+	if c.Ingest.MaxBodyBytes <= 0 {
+		errs = append(errs, "ingest.max_body_bytes must be greater than 0")
+	}
 	if c.Ingest.MaxBatchSize <= 0 {
 		errs = append(errs, "ingest.max_batch_size must be greater than 0")
 	}
-	if c.Ingest.QueueDepth <= 0 {
-		errs = append(errs, "ingest.queue_depth must be greater than 0")
+	if c.Ingest.QueueCapacity <= 0 && c.Ingest.QueueDepth <= 0 {
+		errs = append(errs, "ingest.queue_capacity must be greater than 0")
+	}
+	if c.Ingest.RateLimitPerSec < 0 {
+		errs = append(errs, "ingest.rate_limit_per_sec must be greater than or equal to 0")
 	}
 	if c.Ingest.RateLimit < 0 {
 		errs = append(errs, "ingest.rate_limit must be greater than or equal to 0")
+	}
+	if c.Ingest.RateLimitBurst < 0 {
+		errs = append(errs, "ingest.rate_limit_burst must be greater than or equal to 0")
+	}
+	if c.Ingest.FlushInterval <= 0 {
+		errs = append(errs, "ingest.flush_interval must be greater than 0")
 	}
 
 	switch strings.ToLower(strings.TrimSpace(c.Logging.Level)) {

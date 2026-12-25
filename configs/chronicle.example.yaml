@@ -33,12 +33,22 @@ storage:
   compaction_max_span: 24h
 
 ingest:
+  # Maximum decompressed request body size. Accepts bytes or sizes such as 4MiB.
+  max_body_bytes: 4MiB
   # Maximum number of records accepted in a single ingest batch.
   max_batch_size: 1000
-  # Depth of the in-process ingest queue.
+  # Maximum number of records waiting in the in-process ingest queue.
+  queue_capacity: 10000
+  # Alias for queue_capacity, kept for older configuration files.
   queue_depth: 10000
   # Maximum ingest rate in records per second. 0 disables rate limiting.
+  rate_limit_per_sec: 0
+  # Alias for rate_limit_per_sec, kept for older configuration files.
   rate_limit: 0
+  # Token-bucket burst size. 0 selects the configured rate when limiting is enabled.
+  rate_limit_burst: 0
+  # How long the ingest worker waits before flushing a partial micro-batch.
+  flush_interval: 50ms
 
 logging:
   # Log verbosity: debug | info | warn | error
