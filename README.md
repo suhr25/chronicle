@@ -22,6 +22,7 @@ Chronicle is organized as a modular Go binary:
 - **OTLP (`internal/otlp`)** — OpenTelemetry HTTP and gRPC receivers that translate OTLP logs and traces into the ingest pipeline.
 - **Query language (`internal/cql`)** — Chronicle Query Language lexer and parser for log and span filters plus aggregate pipelines.
 - **Query execution (`internal/query`)** — CQL planner, predicate pushdown, AST evaluation, pipeline aggregations, and time-range block pruning.
+- **Trace assembly (`internal/trace`)** — waterfall trees, critical-path metrics, and service dependency graphs built from stored spans.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
 The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, and `POST /v1/traces`. OTLP/gRPC listens on `:4317` by default. Query execution is available in `internal/query` and plugs into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
@@ -80,6 +81,8 @@ spans duration>200ms status=error | p99(duration) by (service)
 Adjacent predicates combine with implicit `AND`. Keywords are case-insensitive.
 
 PR 12 adds `internal/query`, which plans those statements, pushes safe label, regex, severity, and text predicates into storage, evaluates the remaining AST, and runs `count`, `rate`, field aggregations, `top`, `sort`, and `limit`.
+
+PR 13 adds `internal/trace`, which assembles stored spans into start-time-ordered waterfall trees with self-time, critical-path, orphan, cycle, and clock-skew metrics, and infers service dependency graphs with per-node and per-edge latency percentiles.
 
 ## License
 
