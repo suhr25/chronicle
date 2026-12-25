@@ -21,8 +21,6 @@ func (e *Engine) QueryLogs(ctx context.Context, q LogQuery) ([]model.LogEntry, e
 		return nil, fmt.Errorf("%w: negative limit", ErrInvalidQuery)
 	}
 
-	e.viewMu.RLock()
-	defer e.viewMu.RUnlock()
 	if e.closed.Load() {
 		return nil, ErrClosed
 	}
@@ -34,12 +32,15 @@ func (e *Engine) QueryLogs(ctx context.Context, q LogQuery) ([]model.LogEntry, e
 		Labels:          q.Labels,
 		MessageContains: q.MessageContains,
 	}
+	e.viewMu.RLock()
 	matched := e.mem.QueryLogs(filter)
+	blocks := e.snapshotBlocksLocked()
+	e.viewMu.RUnlock()
+	defer releaseBlocks(blocks)
 	if q.Service != "" {
 		matched = filterLogsByService(matched, q.Service)
 	}
-
-	for _, blk := range e.blocks {
+	for _, blk := range blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -78,8 +79,6 @@ func (e *Engine) QuerySpans(ctx context.Context, q SpanQuery) ([]model.Span, err
 		return nil, fmt.Errorf("%w: negative limit", ErrInvalidQuery)
 	}
 
-	e.viewMu.RLock()
-	defer e.viewMu.RUnlock()
 	if e.closed.Load() {
 		return nil, ErrClosed
 	}
@@ -93,9 +92,12 @@ func (e *Engine) QuerySpans(ctx context.Context, q SpanQuery) ([]model.Span, err
 		MinDuration: q.MinDuration,
 		StatusCode:  q.StatusCode,
 	}
+	e.viewMu.RLock()
 	matched := e.mem.QuerySpans(filter)
-
-	for _, blk := range e.blocks {
+	blocks := e.snapshotBlocksLocked()
+	e.viewMu.RUnlock()
+	defer releaseBlocks(blocks)
+	for _, blk := range blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -133,18 +135,20 @@ func (e *Engine) GetTrace(ctx context.Context, traceID model.TraceID) ([]model.S
 		return nil, fmt.Errorf("%w: zero trace id", ErrInvalidQuery)
 	}
 
-	e.viewMu.RLock()
-	defer e.viewMu.RUnlock()
 	if e.closed.Load() {
 		return nil, ErrClosed
 	}
 
+	e.viewMu.RLock()
 	matched := e.mem.GetTrace(traceID)
+	blocks := e.snapshotBlocksLocked()
+	e.viewMu.RUnlock()
+	defer releaseBlocks(blocks)
 	seen := make(map[model.SpanID]struct{}, len(matched))
 	for _, span := range matched {
 		seen[span.SpanID] = struct{}{}
 	}
-	for _, blk := range e.blocks {
+	for _, blk := range blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

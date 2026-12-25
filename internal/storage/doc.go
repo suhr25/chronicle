@@ -8,6 +8,9 @@
 // for label and token filters, and meta.json with the block LSN range.
 //
 // On Open, leftover temporary block directories are removed, committed blocks
-// are loaded, and WAL records newer than the highest persisted LSN are
-// replayed into the active memtable so acknowledged writes survive restarts.
+// listed in the durable catalog are loaded, and WAL records newer than the
+// highest persisted LSN are replayed into the active memtable so acknowledged
+// writes survive restarts. Optional background compaction merges small or
+// overlapping blocks, and TTL retention drops blocks whose newest record is
+// older than the configured window while preserving the catalog MaxLSN.
 package storage

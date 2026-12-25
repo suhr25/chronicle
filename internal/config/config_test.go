@@ -78,6 +78,9 @@ logging:
 	if cfg.Storage.Retention != 24*time.Hour {
 		t.Fatalf("Retention = %s", cfg.Storage.Retention)
 	}
+	if cfg.Storage.CompactionInterval != Default().Storage.CompactionInterval {
+		t.Fatalf("CompactionInterval = %s, want default", cfg.Storage.CompactionInterval)
+	}
 	if cfg.Ingest.MaxBatchSize != 50 || cfg.Ingest.QueueDepth != 75 || cfg.Ingest.RateLimit != 10 {
 		t.Fatalf("ingest = %+v", cfg.Ingest)
 	}
@@ -297,6 +300,16 @@ func TestValidateErrors(t *testing.T) {
 			name:   "zero retention",
 			mutate: func(c *Config) { c.Storage.Retention = 0 },
 			want:   "storage.retention",
+		},
+		{
+			name:   "zero compaction min blocks",
+			mutate: func(c *Config) { c.Storage.CompactionMinBlocks = 0 },
+			want:   "storage.compaction_min_blocks",
+		},
+		{
+			name:   "compaction max below min",
+			mutate: func(c *Config) { c.Storage.CompactionMaxBlocks = 1 },
+			want:   "storage.compaction_max_blocks",
 		},
 		{
 			name:   "zero batch size",

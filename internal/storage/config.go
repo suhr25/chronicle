@@ -52,6 +52,25 @@ type Config struct {
 	// FlushOnClose controls whether Close flushes remaining memtable data.
 	// Nil selects the default of true.
 	FlushOnClose *bool
+	// CompactionInterval is the background compaction and retention period.
+	// Zero disables the compaction ticker. Retention still runs on its own
+	// default period when RetentionTTL is set.
+	CompactionInterval time.Duration
+	// CompactionMinBlocks is the smallest group compacted together. Zero
+	// selects the compaction default of 2.
+	CompactionMinBlocks int
+	// CompactionMaxBlocks is the largest group compacted together. Zero
+	// selects the compaction default of 8.
+	CompactionMaxBlocks int
+	// CompactionTargetBytes is the preferred compacted block size. Zero
+	// selects the compaction default of 64 MiB.
+	CompactionTargetBytes int64
+	// CompactionMaxSpan is the maximum time span of a compacted block.
+	// Zero leaves the span unbounded.
+	CompactionMaxSpan time.Duration
+	// RetentionTTL is how long committed blocks are kept. Zero disables
+	// TTL expiration.
+	RetentionTTL time.Duration
 }
 
 // Bool returns a pointer to v, for optional Config flags.
@@ -102,6 +121,24 @@ func (c Config) withDefaults() (Config, error) {
 	}
 	if c.FlushOnClose == nil {
 		c.FlushOnClose = Bool(true)
+	}
+	if c.CompactionInterval < 0 {
+		return Config{}, fmt.Errorf("%w: compaction interval must be greater than 0", ErrInvalidConfig)
+	}
+	if c.CompactionMinBlocks < 0 {
+		return Config{}, fmt.Errorf("%w: compaction min blocks must be greater than 0", ErrInvalidConfig)
+	}
+	if c.CompactionMaxBlocks < 0 {
+		return Config{}, fmt.Errorf("%w: compaction max blocks must be greater than 0", ErrInvalidConfig)
+	}
+	if c.CompactionTargetBytes < 0 {
+		return Config{}, fmt.Errorf("%w: compaction target bytes must be greater than 0", ErrInvalidConfig)
+	}
+	if c.CompactionMaxSpan < 0 {
+		return Config{}, fmt.Errorf("%w: compaction max span must be greater than 0", ErrInvalidConfig)
+	}
+	if c.RetentionTTL < 0 {
+		return Config{}, fmt.Errorf("%w: retention ttl must be greater than 0", ErrInvalidConfig)
 	}
 	return c, nil
 }

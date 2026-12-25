@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/suhr25/chronicle/internal/compaction"
 	"github.com/suhr25/chronicle/internal/memtable"
 	"github.com/suhr25/chronicle/internal/wal"
 )
@@ -17,9 +18,10 @@ import (
 type Engine struct {
 	cfg Config
 
-	writeMu sync.Mutex
-	flushMu sync.Mutex
-	viewMu  sync.RWMutex
+	writeMu   sync.Mutex
+	flushMu   sync.Mutex
+	compactMu sync.Mutex
+	viewMu    sync.RWMutex
 
 	wal *wal.WAL
 	mem *memtable.Manager
@@ -28,6 +30,7 @@ type Engine struct {
 
 	lastFlushedLSN atomic.Uint64
 	closed         atomic.Bool
+	compactStats   compaction.Stats
 
 	flushCh chan struct{}
 	stopCh  chan struct{}
@@ -73,6 +76,10 @@ func Open(cfg Config) (*Engine, error) {
 
 	e.wg.Add(1)
 	go e.flushLoop()
+	if normalized.CompactionInterval > 0 || normalized.RetentionTTL > 0 {
+		e.wg.Add(1)
+		go e.maintenanceLoop()
+	}
 	return e, nil
 }
 
