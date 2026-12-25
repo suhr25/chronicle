@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/suhr25/chronicle/internal/api"
 	"github.com/suhr25/chronicle/internal/config"
 )
 
@@ -51,7 +52,7 @@ func (s *HTTPServer) Addr() string {
 }
 
 // Handler returns the HTTP handler, useful for tests.
-func (s *HTTPServer) Handler() http.Handler { return s.mux }
+func (s *HTTPServer) Handler() http.Handler { return api.Wrap(s.mux) }
 
 // Mux returns the server mux so other components can register routes.
 func (s *HTTPServer) Mux() *http.ServeMux { return s.mux }
@@ -67,7 +68,7 @@ func (s *HTTPServer) Start(ctx context.Context) error {
 	s.listener = ln
 	s.addr = ln.Addr().String()
 	s.server = &http.Server{
-		Handler:      s.mux,
+		Handler:      s.Handler(),
 		ReadTimeout:  s.cfg.ReadTimeout,
 		WriteTimeout: s.cfg.WriteTimeout,
 		IdleTimeout:  s.cfg.IdleTimeout,

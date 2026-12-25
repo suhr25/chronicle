@@ -23,9 +23,10 @@ Chronicle is organized as a modular Go binary:
 - **Query language (`internal/cql`)** — Chronicle Query Language lexer and parser for log and span filters plus aggregate pipelines.
 - **Query execution (`internal/query`)** — CQL planner, predicate pushdown, AST evaluation, pipeline aggregations, and time-range block pruning.
 - **Trace assembly (`internal/trace`)** — waterfall trees, critical-path metrics, and service dependency graphs built from stored spans.
+- **Query HTTP API (`internal/api`)** — CQL query, cursor pagination, trace waterfall, service, and telemetry endpoints with CORS for browser clients.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, and `POST /v1/traces`. OTLP/gRPC listens on `:4317` by default. Query execution is available in `internal/query` and plugs into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
+The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, and `GET /v1/stats`. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query
@@ -83,6 +84,8 @@ Adjacent predicates combine with implicit `AND`. Keywords are case-insensitive.
 PR 12 adds `internal/query`, which plans those statements, pushes safe label, regex, severity, and text predicates into storage, evaluates the remaining AST, and runs `count`, `rate`, field aggregations, `top`, `sort`, and `limit`.
 
 PR 13 adds `internal/trace`, which assembles stored spans into start-time-ordered waterfall trees with self-time, critical-path, orphan, cycle, and clock-skew metrics, and infers service dependency graphs with per-node and per-edge latency percentiles.
+
+PR 14 adds `internal/api`, which serves `GET`/`POST /v1/query` with CQL, time bounds, and cursor pagination, plus `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, and `GET /v1/stats`.
 
 ## License
 
