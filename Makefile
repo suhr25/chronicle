@@ -16,8 +16,12 @@ LDFLAGS     := -s -w \
 
 GO          ?= go
 GOLANGCI    ?= golangci-lint
+DOCKER      ?= docker
+COMPOSE     ?= docker compose
+IMAGE       ?= chronicle:local
 
-.PHONY: all build test test-race vet lint fmt clean
+.PHONY: all build test race test-race vet lint fmt bench run demo-load \
+	docker-build docker-up docker-down clean
 
 all: build
 
@@ -28,8 +32,10 @@ build:
 test:
 	$(GO) test ./...
 
-test-race:
+race:
 	$(GO) test -race ./...
+
+test-race: race
 
 vet:
 	$(GO) vet ./...
@@ -40,6 +46,28 @@ lint:
 fmt:
 	$(GO) fmt ./...
 	@gofmt -w .
+
+bench:
+	$(GO) test -bench=. -benchmem -benchtime=250ms ./internal/loadgen
+
+run: build
+	./$(BIN_DIR)/$(BINARY) serve --config configs/chronicle.example.yaml
+
+demo-load: build
+	./$(BIN_DIR)/$(BINARY) bench --protocol http --url http://localhost:8080 --duration 15s
+
+docker-build:
+	$(DOCKER) build \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		-t $(IMAGE) .
+
+docker-up:
+	$(COMPOSE) up --build -d
+
+docker-down:
+	$(COMPOSE) down
 
 clean:
 	rm -rf $(BIN_DIR) coverage.out coverage.html coverage.txt coverage.xml

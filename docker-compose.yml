@@ -1,0 +1,66 @@
+services:
+  chronicle:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chronicle:local
+    container_name: chronicle
+    command: ["serve", "--config", "/etc/chronicle/chronicle.yaml"]
+    ports:
+      - "8080:8080"
+      - "4317:4317"
+    volumes:
+      - chronicle-data:/var/lib/chronicle
+      - ./deploy/chronicle.yaml:/etc/chronicle/chronicle.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  loadgen:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chronicle:local
+    container_name: chronicle-loadgen
+    command:
+      - bench
+      - --protocol
+      - otlp-grpc
+      - --grpc-addr
+      - chronicle:4317
+      - --url
+      - http://chronicle:8080
+      - --rate
+      - "25"
+      - --workers
+      - "2"
+      - --duration
+      - 24h
+    depends_on:
+      chronicle:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: chronicle-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    depends_on:
+      chronicle:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  chronicle-data:
