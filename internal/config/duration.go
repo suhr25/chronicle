@@ -27,7 +27,7 @@ func (d *durationNode) UnmarshalYAML(value *yaml.Node) error {
 type rawConfig struct {
 	Server  rawServerConfig  `yaml:"server"`
 	Storage rawStorageConfig `yaml:"storage"`
-	Ingest  IngestConfig     `yaml:"ingest"`
+	Ingest  rawIngestConfig  `yaml:"ingest"`
 	Logging LoggingConfig    `yaml:"logging"`
 }
 
@@ -38,6 +38,17 @@ type rawServerConfig struct {
 	WriteTimeout    *durationNode `yaml:"write_timeout"`
 	IdleTimeout     *durationNode `yaml:"idle_timeout"`
 	ShutdownTimeout *durationNode `yaml:"shutdown_timeout"`
+}
+
+type rawIngestConfig struct {
+	MaxBodyBytes    *ByteSize     `yaml:"max_body_bytes"`
+	MaxBatchSize    *int          `yaml:"max_batch_size"`
+	QueueCapacity   *int          `yaml:"queue_capacity"`
+	QueueDepth      *int          `yaml:"queue_depth"`
+	RateLimitPerSec *int          `yaml:"rate_limit_per_sec"`
+	RateLimit       *int          `yaml:"rate_limit"`
+	RateLimitBurst  *int          `yaml:"rate_limit_burst"`
+	FlushInterval   *durationNode `yaml:"flush_interval"`
 }
 
 type rawStorageConfig struct {
@@ -97,6 +108,36 @@ func applyRaw(cfg *Config, raw rawConfig) {
 	}
 	if raw.Storage.CompactionMaxSpan != nil {
 		cfg.Storage.CompactionMaxSpan = raw.Storage.CompactionMaxSpan.value
+	}
+	if raw.Ingest.MaxBodyBytes != nil {
+		cfg.Ingest.MaxBodyBytes = *raw.Ingest.MaxBodyBytes
+	}
+	if raw.Ingest.MaxBatchSize != nil {
+		cfg.Ingest.MaxBatchSize = *raw.Ingest.MaxBatchSize
+	}
+	if raw.Ingest.QueueCapacity != nil {
+		cfg.Ingest.QueueCapacity = *raw.Ingest.QueueCapacity
+	}
+	if raw.Ingest.QueueDepth != nil {
+		cfg.Ingest.QueueDepth = *raw.Ingest.QueueDepth
+		if raw.Ingest.QueueCapacity == nil {
+			cfg.Ingest.QueueCapacity = *raw.Ingest.QueueDepth
+		}
+	}
+	if raw.Ingest.RateLimitPerSec != nil {
+		cfg.Ingest.RateLimitPerSec = *raw.Ingest.RateLimitPerSec
+	}
+	if raw.Ingest.RateLimit != nil {
+		cfg.Ingest.RateLimit = *raw.Ingest.RateLimit
+		if raw.Ingest.RateLimitPerSec == nil {
+			cfg.Ingest.RateLimitPerSec = *raw.Ingest.RateLimit
+		}
+	}
+	if raw.Ingest.RateLimitBurst != nil {
+		cfg.Ingest.RateLimitBurst = *raw.Ingest.RateLimitBurst
+	}
+	if raw.Ingest.FlushInterval != nil {
+		cfg.Ingest.FlushInterval = raw.Ingest.FlushInterval.value
 	}
 	cfg.Logging.Level = firstNonEmpty(raw.Logging.Level, cfg.Logging.Level)
 	cfg.Logging.Format = firstNonEmpty(raw.Logging.Format, cfg.Logging.Format)

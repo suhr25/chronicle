@@ -43,11 +43,16 @@ type StorageConfig struct {
 	CompactionMaxSpan     time.Duration `yaml:"compaction_max_span"`
 }
 
-// IngestConfig controls ingest admission.
+// IngestConfig controls ingest admission, payload limits, and flush cadence.
 type IngestConfig struct {
-	MaxBatchSize int `yaml:"max_batch_size"`
-	QueueDepth   int `yaml:"queue_depth"`
-	RateLimit    int `yaml:"rate_limit"`
+	MaxBodyBytes    ByteSize      `yaml:"max_body_bytes"`
+	MaxBatchSize    int           `yaml:"max_batch_size"`
+	QueueCapacity   int           `yaml:"queue_capacity"`
+	QueueDepth      int           `yaml:"queue_depth"`
+	RateLimitPerSec int           `yaml:"rate_limit_per_sec"`
+	RateLimit       int           `yaml:"rate_limit"`
+	RateLimitBurst  int           `yaml:"rate_limit_burst"`
+	FlushInterval   time.Duration `yaml:"flush_interval"`
 }
 
 // LoggingConfig controls process logs.
@@ -88,9 +93,14 @@ func Default() Config {
 			CompactionMaxSpan:     24 * time.Hour,
 		},
 		Ingest: IngestConfig{
-			MaxBatchSize: 1000,
-			QueueDepth:   10000,
-			RateLimit:    0,
+			MaxBodyBytes:    4 << 20, // 4MiB
+			MaxBatchSize:    1000,
+			QueueCapacity:   10000,
+			QueueDepth:      10000,
+			RateLimitPerSec: 0,
+			RateLimit:       0,
+			RateLimitBurst:  0,
+			FlushInterval:   50 * time.Millisecond,
 		},
 		Logging: LoggingConfig{
 			Level:  "info",

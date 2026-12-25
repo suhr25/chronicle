@@ -18,9 +18,10 @@ Chronicle is organized as a modular Go binary:
 - **Inverted index (`internal/index`)** — label and token postings with delta-varint compression, checksummed persistence, and matcher queries.
 - **Storage engine (`internal/storage`)** — WAL, memtable, and block coordinator with background flush, crash recovery, and unified log/trace queries.
 - **Compaction (`internal/compaction`)** — background block merging and TTL retention that preserve query results and WAL recovery LSNs.
+- **Ingest (`internal/ingest`)** — HTTP JSON/NDJSON log and span ingestion with gzip/zstd decoding, payload caps, rate limiting, and bounded-queue backpressure.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime opens the storage engine and starts an HTTP listener with `/healthz` and `/readyz`. Ingest, query, and the gRPC API plug into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
+The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, and `POST /v1/spans`. Query and the gRPC API plug into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query

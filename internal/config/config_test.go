@@ -51,9 +51,12 @@ storage:
   memtable_size: 32MiB
   retention: 24h
 ingest:
+  max_body_bytes: 2MiB
   max_batch_size: 50
   queue_depth: 75
   rate_limit: 10
+  rate_limit_burst: 20
+  flush_interval: 25ms
 logging:
   level: debug
   format: text
@@ -81,8 +84,17 @@ logging:
 	if cfg.Storage.CompactionInterval != Default().Storage.CompactionInterval {
 		t.Fatalf("CompactionInterval = %s, want default", cfg.Storage.CompactionInterval)
 	}
-	if cfg.Ingest.MaxBatchSize != 50 || cfg.Ingest.QueueDepth != 75 || cfg.Ingest.RateLimit != 10 {
-		t.Fatalf("ingest = %+v", cfg.Ingest)
+	if cfg.Ingest.MaxBodyBytes != 2<<20 {
+		t.Fatalf("MaxBodyBytes = %d, want %d", cfg.Ingest.MaxBodyBytes, 2<<20)
+	}
+	if cfg.Ingest.MaxBatchSize != 50 || cfg.Ingest.QueueCapacity != 75 || cfg.Ingest.QueueDepth != 75 {
+		t.Fatalf("ingest queue = %+v", cfg.Ingest)
+	}
+	if cfg.Ingest.RateLimitPerSec != 10 || cfg.Ingest.RateLimit != 10 || cfg.Ingest.RateLimitBurst != 20 {
+		t.Fatalf("ingest rate = %+v", cfg.Ingest)
+	}
+	if cfg.Ingest.FlushInterval != 25*time.Millisecond {
+		t.Fatalf("FlushInterval = %s", cfg.Ingest.FlushInterval)
 	}
 	if cfg.Logging.Level != "debug" || cfg.Logging.Format != "text" {
 		t.Fatalf("logging = %+v", cfg.Logging)
@@ -118,8 +130,8 @@ ingest:
 	if err != nil {
 		t.Fatalf("Load() unexpected error: %v", err)
 	}
-	if cfg.Ingest.RateLimit != 0 {
-		t.Fatalf("RateLimit = %d, want 0", cfg.Ingest.RateLimit)
+	if cfg.Ingest.RateLimit != 0 || cfg.Ingest.RateLimitPerSec != 0 {
+		t.Fatalf("RateLimit = %d/%d, want 0", cfg.Ingest.RateLimit, cfg.Ingest.RateLimitPerSec)
 	}
 }
 
@@ -198,6 +210,33 @@ logging:
 	}
 	if cfg.Ingest.QueueDepth != 42 {
 		t.Fatalf("QueueDepth = %d", cfg.Ingest.QueueDepth)
+	}
+}
+
+func TestLoadNewIngestKnobs(t *testing.T) {
+	path := writeTempConfig(t, `
+ingest:
+  max_body_bytes: 1MiB
+  queue_capacity: 32
+  rate_limit_per_sec: 5
+  rate_limit_burst: 8
+  flush_interval: 10ms
+`)
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Ingest.MaxBodyBytes != 1<<20 {
+		t.Fatalf("MaxBodyBytes = %d", cfg.Ingest.MaxBodyBytes)
+	}
+	if cfg.Ingest.QueueCapacity != 32 {
+		t.Fatalf("QueueCapacity = %d", cfg.Ingest.QueueCapacity)
+	}
+	if cfg.Ingest.RateLimitPerSec != 5 || cfg.Ingest.RateLimitBurst != 8 {
+		t.Fatalf("rate knobs = %+v", cfg.Ingest)
+	}
+	if cfg.Ingest.FlushInterval != 10*time.Millisecond {
+		t.Fatalf("FlushInterval = %s", cfg.Ingest.FlushInterval)
 	}
 }
 
@@ -312,14 +351,32 @@ func TestValidateErrors(t *testing.T) {
 			want:   "storage.compaction_max_blocks",
 		},
 		{
+			name:   "zero max body",
+			mutate: func(c *Config) { c.Ingest.MaxBodyBytes = 0 },
+			want:   "ingest.max_body_bytes",
+		},
+		{
 			name:   "zero batch size",
 			mutate: func(c *Config) { c.Ingest.MaxBatchSize = 0 },
 			want:   "ingest.max_batch_size",
 		},
 		{
+			name: "zero queue capacity",
+			mutate: func(c *Config) {
+				c.Ingest.QueueCapacity = 0
+				c.Ingest.QueueDepth = 0
+			},
+			want: "ingest.queue_capacity",
+		},
+		{
 			name:   "negative rate limit",
 			mutate: func(c *Config) { c.Ingest.RateLimit = -1 },
 			want:   "ingest.rate_limit",
+		},
+		{
+			name:   "zero flush interval",
+			mutate: func(c *Config) { c.Ingest.FlushInterval = 0 },
+			want:   "ingest.flush_interval",
 		},
 		{
 			name:   "bad log level",

@@ -30,17 +30,18 @@ func applyEnv(cfg *Config) error {
 		}
 		*dest = parsed
 	}
-	setInt := func(key string, dest *int) {
+	setInt := func(key string, dest *int) bool {
 		v, ok := lookupEnv(key)
 		if !ok {
-			return
+			return false
 		}
 		parsed, err := strconv.Atoi(v)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("%s%s: invalid integer %q", envPrefix, key, v))
-			return
+			return false
 		}
 		*dest = parsed
+		return true
 	}
 	setByteSize := func(key string, dest *ByteSize) {
 		v, ok := lookupEnv(key)
@@ -74,14 +75,27 @@ func applyEnv(cfg *Config) error {
 	setByteSize("STORAGE_MEMTABLE_SIZE", &cfg.Storage.MemtableSize)
 	setDuration("STORAGE_RETENTION", &cfg.Storage.Retention)
 	setDuration("STORAGE_COMPACTION_INTERVAL", &cfg.Storage.CompactionInterval)
-	setInt("STORAGE_COMPACTION_MIN_BLOCKS", &cfg.Storage.CompactionMinBlocks)
-	setInt("STORAGE_COMPACTION_MAX_BLOCKS", &cfg.Storage.CompactionMaxBlocks)
+	_ = setInt("STORAGE_COMPACTION_MIN_BLOCKS", &cfg.Storage.CompactionMinBlocks)
+	_ = setInt("STORAGE_COMPACTION_MAX_BLOCKS", &cfg.Storage.CompactionMaxBlocks)
 	setByteSize("STORAGE_COMPACTION_TARGET_BYTES", &cfg.Storage.CompactionTargetBytes)
 	setDuration("STORAGE_COMPACTION_MAX_SPAN", &cfg.Storage.CompactionMaxSpan)
 
-	setInt("INGEST_MAX_BATCH_SIZE", &cfg.Ingest.MaxBatchSize)
-	setInt("INGEST_QUEUE_DEPTH", &cfg.Ingest.QueueDepth)
-	setInt("INGEST_RATE_LIMIT", &cfg.Ingest.RateLimit)
+	setByteSize("INGEST_MAX_BODY_BYTES", &cfg.Ingest.MaxBodyBytes)
+	_ = setInt("INGEST_MAX_BATCH_SIZE", &cfg.Ingest.MaxBatchSize)
+	if setInt("INGEST_QUEUE_DEPTH", &cfg.Ingest.QueueDepth) {
+		cfg.Ingest.QueueCapacity = cfg.Ingest.QueueDepth
+	}
+	if setInt("INGEST_QUEUE_CAPACITY", &cfg.Ingest.QueueCapacity) {
+		cfg.Ingest.QueueDepth = cfg.Ingest.QueueCapacity
+	}
+	if setInt("INGEST_RATE_LIMIT", &cfg.Ingest.RateLimit) {
+		cfg.Ingest.RateLimitPerSec = cfg.Ingest.RateLimit
+	}
+	if setInt("INGEST_RATE_LIMIT_PER_SEC", &cfg.Ingest.RateLimitPerSec) {
+		cfg.Ingest.RateLimit = cfg.Ingest.RateLimitPerSec
+	}
+	_ = setInt("INGEST_RATE_LIMIT_BURST", &cfg.Ingest.RateLimitBurst)
+	setDuration("INGEST_FLUSH_INTERVAL", &cfg.Ingest.FlushInterval)
 
 	setString("LOGGING_LEVEL", &cfg.Logging.Level)
 	setString("LOGGING_FORMAT", &cfg.Logging.Format)

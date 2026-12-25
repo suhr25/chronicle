@@ -42,6 +42,28 @@ func normalize(cfg *Config) {
 	cfg.Server.HTTPAddr = strings.TrimSpace(cfg.Server.HTTPAddr)
 	cfg.Server.GRPCAddr = strings.TrimSpace(cfg.Server.GRPCAddr)
 	cfg.Storage.DataDir = strings.TrimSpace(cfg.Storage.DataDir)
+
+	if cfg.Ingest.QueueCapacity <= 0 && cfg.Ingest.QueueDepth > 0 {
+		cfg.Ingest.QueueCapacity = cfg.Ingest.QueueDepth
+	}
+	if cfg.Ingest.QueueDepth <= 0 && cfg.Ingest.QueueCapacity > 0 {
+		cfg.Ingest.QueueDepth = cfg.Ingest.QueueCapacity
+	}
+	if cfg.Ingest.QueueCapacity > 0 && cfg.Ingest.QueueDepth > 0 && cfg.Ingest.QueueCapacity != cfg.Ingest.QueueDepth {
+		cfg.Ingest.QueueDepth = cfg.Ingest.QueueCapacity
+	}
+	if cfg.Ingest.RateLimitPerSec == 0 && cfg.Ingest.RateLimit > 0 {
+		cfg.Ingest.RateLimitPerSec = cfg.Ingest.RateLimit
+	}
+	if cfg.Ingest.RateLimit == 0 && cfg.Ingest.RateLimitPerSec > 0 {
+		cfg.Ingest.RateLimit = cfg.Ingest.RateLimitPerSec
+	}
+	if cfg.Ingest.RateLimitPerSec > 0 && cfg.Ingest.RateLimit > 0 && cfg.Ingest.RateLimitPerSec != cfg.Ingest.RateLimit {
+		cfg.Ingest.RateLimit = cfg.Ingest.RateLimitPerSec
+	}
+	if cfg.Ingest.RateLimitPerSec > 0 && cfg.Ingest.RateLimitBurst <= 0 {
+		cfg.Ingest.RateLimitBurst = cfg.Ingest.RateLimitPerSec
+	}
 }
 
 func loadFile(cfg *Config, path string) error {
@@ -61,68 +83,7 @@ func loadFile(cfg *Config, path string) error {
 	}
 
 	applyRaw(cfg, raw)
-
-	// Apply ingest integers, including explicit zeros, by re-decoding into a map
-	// so omitted keys keep defaults while present keys override.
-	if err := applyIngestFromYAML(cfg, data); err != nil {
-		return fmt.Errorf("parse config file %q: %w", path, err)
-	}
 	return nil
-}
-
-func applyIngestFromYAML(cfg *Config, data []byte) error {
-	var root map[string]any
-	if err := yaml.Unmarshal(data, &root); err != nil {
-		return err
-	}
-	ingest, ok := root["ingest"]
-	if !ok || ingest == nil {
-		return nil
-	}
-	block, ok := ingest.(map[string]any)
-	if !ok {
-		return fmt.Errorf("ingest must be a mapping")
-	}
-	if v, exists := block["max_batch_size"]; exists {
-		n, err := asInt(v, "ingest.max_batch_size")
-		if err != nil {
-			return err
-		}
-		cfg.Ingest.MaxBatchSize = n
-	}
-	if v, exists := block["queue_depth"]; exists {
-		n, err := asInt(v, "ingest.queue_depth")
-		if err != nil {
-			return err
-		}
-		cfg.Ingest.QueueDepth = n
-	}
-	if v, exists := block["rate_limit"]; exists {
-		n, err := asInt(v, "ingest.rate_limit")
-		if err != nil {
-			return err
-		}
-		cfg.Ingest.RateLimit = n
-	}
-	return nil
-}
-
-func asInt(v any, field string) (int, error) {
-	switch n := v.(type) {
-	case int:
-		return n, nil
-	case int64:
-		return int(n), nil
-	case uint64:
-		return int(n), nil
-	case float64:
-		if n != float64(int(n)) {
-			return 0, fmt.Errorf("%s must be an integer", field)
-		}
-		return int(n), nil
-	default:
-		return 0, fmt.Errorf("%s must be an integer", field)
-	}
 }
 
 func applyOverrides(cfg *Config, overrides Overrides) {
