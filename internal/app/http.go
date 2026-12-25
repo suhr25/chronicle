@@ -23,6 +23,7 @@ type HTTPServer struct {
 	mu       sync.Mutex
 	listener net.Listener
 	addr     string
+	cancel   context.CancelFunc
 }
 
 // NewHTTPServer constructs an HTTP component bound to the configured address.
@@ -59,20 +60,26 @@ func (s *HTTPServer) Mux() *http.ServeMux { return s.mux }
 
 // Start implements Component.
 func (s *HTTPServer) Start(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	ln, err := net.Listen("tcp", s.cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen http %s: %w", s.cfg.HTTPAddr, err)
 	}
 
+	baseCtx, cancel := context.WithCancel(ctx)
+
 	s.mu.Lock()
 	s.listener = ln
 	s.addr = ln.Addr().String()
+	s.cancel = cancel
 	s.server = &http.Server{
 		Handler:      s.Handler(),
 		ReadTimeout:  s.cfg.ReadTimeout,
 		WriteTimeout: s.cfg.WriteTimeout,
 		IdleTimeout:  s.cfg.IdleTimeout,
-		BaseContext:  func(net.Listener) context.Context { return ctx },
+		BaseContext:  func(net.Listener) context.Context { return baseCtx },
 	}
 	srv := s.server
 	s.mu.Unlock()
@@ -91,7 +98,12 @@ func (s *HTTPServer) Start(ctx context.Context) error {
 func (s *HTTPServer) Stop(ctx context.Context) error {
 	s.mu.Lock()
 	srv := s.server
+	cancel := s.cancel
+	s.cancel = nil
 	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	if srv == nil {
 		return nil
 	}

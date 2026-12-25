@@ -45,6 +45,31 @@ type Ingester struct {
 	wg     sync.WaitGroup
 	stopCh chan struct{}
 	admit  sync.Mutex
+
+	listenerMu sync.RWMutex
+	listener   Listener
+}
+
+// Listener receives records after they have been accepted into storage.
+// Implementations must return quickly and must not retain the provided slices
+// without cloning; the ingest pipeline reuses those buffers after the call.
+type Listener interface {
+	OnLogsAccepted(entries []model.LogEntry)
+	OnSpansAccepted(spans []model.Span)
+}
+
+// SetListener registers a non-blocking accept listener. A nil listener clears
+// the current registration. The listener is invoked after a successful flush.
+func (ing *Ingester) SetListener(l Listener) {
+	ing.listenerMu.Lock()
+	ing.listener = l
+	ing.listenerMu.Unlock()
+}
+
+func (ing *Ingester) currentListener() Listener {
+	ing.listenerMu.RLock()
+	defer ing.listenerMu.RUnlock()
+	return ing.listener
 }
 
 // New constructs an Ingester. The caller must invoke Start before Submit.
@@ -260,12 +285,18 @@ func (ing *Ingester) flush(logs []model.LogEntry, spans []model.Span) error {
 			return err
 		}
 		ing.stats.acceptedLogs.Add(int64(len(logs)))
+		if listener := ing.currentListener(); listener != nil {
+			listener.OnLogsAccepted(logs)
+		}
 	}
 	if len(spans) > 0 {
 		if err := ing.writer.AppendSpans(ctx, spans); err != nil {
 			return err
 		}
 		ing.stats.acceptedSpans.Add(int64(len(spans)))
+		if listener := ing.currentListener(); listener != nil {
+			listener.OnSpansAccepted(spans)
+		}
 	}
 	return nil
 }
