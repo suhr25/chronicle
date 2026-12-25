@@ -20,6 +20,7 @@ Chronicle is organized as a modular Go binary:
 - **Compaction (`internal/compaction`)** — background block merging and TTL retention that preserve query results and WAL recovery LSNs.
 - **Ingest (`internal/ingest`)** — HTTP JSON/NDJSON log and span ingestion with gzip/zstd decoding, payload caps, rate limiting, and bounded-queue backpressure.
 - **OTLP (`internal/otlp`)** — OpenTelemetry HTTP and gRPC receivers that translate OTLP logs and traces into the ingest pipeline.
+- **Query language (`internal/cql`)** — Chronicle Query Language lexer and parser for log and span filters plus aggregate pipelines.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
 The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, and `POST /v1/traces`. OTLP/gRPC listens on `:4317` by default. Query plugs into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
@@ -66,6 +67,18 @@ Useful `serve` flags:
 
 Configuration precedence, from lowest to highest: built-in defaults, YAML file, `CHRONICLE_*` environment variables, CLI flags.
 
+## Query language
+
+CQL filters logs and spans with label matchers, comparisons, and full-text predicates, then optionally applies pipeline stages:
+
+```
+logs service="api" severity>=error ~"timeout" | count by (service)
+spans duration>200ms status=error | p99(duration) by (service)
+```
+
+Adjacent predicates combine with implicit `AND`. Keywords are case-insensitive.
+
 ## License
+
 
 MIT. See [LICENSE](LICENSE).
