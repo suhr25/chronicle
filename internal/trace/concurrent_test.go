@@ -72,7 +72,8 @@ func TestServiceConcurrentReads(t *testing.T) {
 				errCh <- err
 				return
 			}
-			if len(graph.Nodes) != 2 {
+			// A concurrent writer may add "worker" while readers snapshot the graph.
+			if n := len(graph.Nodes); n != 2 && n != 3 {
 				errCh <- errString("unexpected service count")
 			}
 		}()

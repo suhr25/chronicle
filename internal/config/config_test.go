@@ -540,6 +540,29 @@ func TestLoadExampleConfig(t *testing.T) {
 	}
 }
 
+func TestLoadDeployConfig(t *testing.T) {
+	path := filepath.Join("..", "..", "deploy", "chronicle.yaml")
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("deploy config missing: %v", err)
+	}
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("deploy config should load: %v", err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("deploy config should be valid: %v", err)
+	}
+	if cfg.Server.HTTPAddr != ":8080" {
+		t.Fatalf("HTTPAddr = %q, want :8080", cfg.Server.HTTPAddr)
+	}
+	if cfg.OTLP.GRPCAddr != ":4317" || !cfg.OTLP.GRPCEnabled {
+		t.Fatalf("OTLP = %+v, want :4317 enabled", cfg.OTLP)
+	}
+	if cfg.Storage.DataDir != "/var/lib/chronicle" {
+		t.Fatalf("DataDir = %q, want /var/lib/chronicle", cfg.Storage.DataDir)
+	}
+}
+
 func TestInvalidYAMLDuration(t *testing.T) {
 	path := writeTempConfig(t, `
 server:
