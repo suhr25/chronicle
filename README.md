@@ -26,9 +26,10 @@ Chronicle is organized as a modular Go binary:
 - **Query HTTP API (`internal/api`)** — CQL query, cursor pagination, trace waterfall, service, and telemetry endpoints with CORS for browser clients.
 - **Live tail (`internal/tail`)** — fan-out broker with CQL-filtered SSE (`GET /v1/tail`) and WebSocket (`GET /v1/tail/ws`) streams fed by the ingest pipeline.
 - **Alerting (`internal/alert`)** — CQL alerting rules with pending/firing/resolved state, cooldown, HMAC-signed webhooks, and `/v1/alerts` HTTP endpoints.
+- **Metrics (`internal/metrics`)** — Prometheus self-metrics, component-aware `/healthz` and `/readyz` probes, and optional pprof handlers.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, `GET /v1/tail/ws`, and `/v1/alerts` rule and history routes. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
+The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `/metrics`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, `GET /v1/tail/ws`, and `/v1/alerts` rule and history routes. `/debug/pprof/` is mounted only when pprof is enabled. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query
@@ -69,6 +70,7 @@ Useful `serve` flags:
 | `--data-dir` | Storage data directory |
 | `--log-level` | `debug`, `info`, `warn`, or `error` |
 | `--log-format` | `json` or `text` |
+| `--pprof` | Enable `/debug/pprof/` handlers (off by default) |
 
 Configuration precedence, from lowest to highest: built-in defaults, YAML file, `CHRONICLE_*` environment variables, CLI flags.
 
@@ -92,6 +94,8 @@ PR 14 adds `internal/api`, which serves `GET`/`POST /v1/query` with CQL, time bo
 PR 15 adds `internal/tail`, which fans accepted logs and spans out to live subscribers. `GET /v1/tail` streams Server-Sent Events and `GET /v1/tail/ws` upgrades to a WebSocket. Both accept an optional CQL filter and a `target` of `logs`, `spans`, or `all`. Slow consumers never stall ingestion: overflow is counted and dropped.
 
 PR 16 adds `internal/alert`, which stores CQL alerting rules, evaluates them on a schedule against the query engine, tracks pending/firing/resolved state per group, and delivers HMAC-signed webhook notifications. Rules persist in `rules.json` under the data directory. HTTP routes cover rule CRUD, on-demand evaluation, active alerts, and transition history. JSON responses omit webhook secrets.
+
+PR 17 adds `internal/metrics`, which scrapes Prometheus text metrics for HTTP, storage, ingest, live tail, alerting, and the Go runtime. `/healthz` reports process liveness, `/readyz` runs component checks and returns 503 while draining or when a check fails, and `/debug/pprof/` mounts only when `enable_pprof`, `CHRONICLE_ENABLE_PPROF`, or `--pprof` is set.
 
 ## License
 

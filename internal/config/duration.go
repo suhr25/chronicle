@@ -45,6 +45,7 @@ type rawServerConfig struct {
 	WriteTimeout    *durationNode `yaml:"write_timeout"`
 	IdleTimeout     *durationNode `yaml:"idle_timeout"`
 	ShutdownTimeout *durationNode `yaml:"shutdown_timeout"`
+	EnablePprof     *bool         `yaml:"enable_pprof"`
 }
 
 type rawIngestConfig struct {
@@ -88,6 +89,9 @@ func applyRaw(cfg *Config, raw rawConfig) {
 	}
 	if raw.Server.ShutdownTimeout != nil {
 		cfg.Server.ShutdownTimeout = raw.Server.ShutdownTimeout.value
+	}
+	if raw.Server.EnablePprof != nil {
+		cfg.Server.EnablePprof = *raw.Server.EnablePprof
 	}
 	if raw.Storage.DataDir != nil {
 		cfg.Storage.DataDir = *raw.Storage.DataDir

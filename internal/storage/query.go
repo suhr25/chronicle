@@ -34,6 +34,12 @@ type EngineStats struct {
 	DiskBytes           int64
 	ActiveMemtableBytes int64
 	FrozenMemtableBytes int64
+	MemtableRecords     int64
+	MemtableBytes       int64
+	WALBytes            int64
+	FlushesTotal        uint64
+	CompactionsTotal    int64
+	ExpiredBlocksTotal  int64
 	LogCount            int64
 	SpanCount           int64
 	LastFlushedLSN      uint64

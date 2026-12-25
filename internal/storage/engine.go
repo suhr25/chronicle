@@ -29,6 +29,7 @@ type Engine struct {
 	blocks []*liveBlock
 
 	lastFlushedLSN atomic.Uint64
+	flushes        atomic.Uint64
 	closed         atomic.Bool
 	compactStats   compaction.Stats
 
@@ -205,12 +206,22 @@ func (e *Engine) Stats() EngineStats {
 
 	active := e.mem.Active()
 	stats.ActiveMemtableBytes = active.Bytes()
+	stats.MemtableRecords = active.LogCount() + active.SpanCount()
 	stats.LogCount += active.LogCount()
 	stats.SpanCount += active.SpanCount()
 	for _, snap := range e.mem.Frozen() {
 		stats.FrozenMemtableBytes += snap.Bytes
+		stats.MemtableRecords += snap.LogCount + snap.SpanCount
 		stats.LogCount += snap.LogCount
 		stats.SpanCount += snap.SpanCount
+	}
+	stats.MemtableBytes = stats.ActiveMemtableBytes + stats.FrozenMemtableBytes
+	stats.FlushesTotal = e.flushes.Load()
+	compact := e.compactStats.Snapshot()
+	stats.CompactionsTotal = compact.Runs
+	stats.ExpiredBlocksTotal = compact.BlocksExpired
+	if e.wal != nil {
+		stats.WALBytes = e.wal.SizeBytes()
 	}
 	return stats
 }

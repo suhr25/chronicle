@@ -121,6 +121,9 @@ func (e *Engine) flushSnapshot(snap *memtable.Snapshot) error {
 	}
 	persistErr := e.persistCatalogLocked()
 	e.viewMu.Unlock()
+	if persistErr == nil {
+		e.flushes.Add(1)
+	}
 	return persistErr
 }
 

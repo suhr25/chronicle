@@ -52,6 +52,7 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 	dataDir := fs.String("data-dir", "", "storage data directory")
 	logLevel := fs.String("log-level", "", "log level: debug, info, warn, error")
 	logFormat := fs.String("log-format", "", "log format: json, text")
+	enablePprof := fs.Bool("pprof", false, "enable /debug/pprof handlers")
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -77,6 +78,8 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 			overrides.LogLevel = logLevel
 		case "log-format":
 			overrides.LogFormat = logFormat
+		case "pprof":
+			overrides.EnablePprof = enablePprof
 		}
 	})
 
@@ -99,7 +102,8 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 	otlpRecv := app.NewOTLP(cfg.OTLP, ing, httpServer, logger)
 	queryAPI := app.NewQuery(store, ing, httpServer, logger)
 	alerts := app.NewAlert(cfg.Storage, store, httpServer, logger)
-	runner := app.New(cfg, logger, []app.Component{store, ing, liveTail, otlpRecv, queryAPI, alerts, httpServer})
+	obs := app.NewMetrics(store, ing, liveTail, alerts, httpServer, logger)
+	runner := app.New(cfg, logger, []app.Component{store, ing, liveTail, otlpRecv, queryAPI, alerts, obs, httpServer})
 	if err := runner.Run(context.Background()); err != nil {
 		logger.Error("chronicle exited with error", "error", err)
 		return 1
@@ -128,6 +132,7 @@ Serve flags:
   --data-dir     Storage data directory
   --log-level    Log level: debug, info, warn, error
   --log-format   Log format: json, text
+  --pprof        Enable /debug/pprof profiling handlers
 `)
 	writef(w, "%s\n", usage)
 }

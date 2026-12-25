@@ -206,6 +206,16 @@ func (e *Engine) Start(ctx context.Context) error {
 	return nil
 }
 
+// Running reports whether the evaluation loop is active.
+func (e *Engine) Running() bool {
+	if e == nil {
+		return false
+	}
+	e.runMu.Lock()
+	defer e.runMu.Unlock()
+	return e.started && !e.closed
+}
+
 // Stop halts the scheduler and waits for the loop to exit.
 func (e *Engine) Stop(ctx context.Context) error {
 	if e == nil {

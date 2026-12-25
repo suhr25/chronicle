@@ -10,6 +10,7 @@ type Stats struct {
 	RateLimited      int64
 	Backpressure     int64
 	BytesIngested    int64
+	QueueDepth       int64
 }
 
 type counters struct {

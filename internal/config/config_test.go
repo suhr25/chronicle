@@ -27,6 +27,9 @@ func TestDefaultIsValid(t *testing.T) {
 	if cfg.Storage.MemtableSize != 64<<20 {
 		t.Fatalf("MemtableSize = %d, want %d", cfg.Storage.MemtableSize, 64<<20)
 	}
+	if cfg.Server.EnablePprof {
+		t.Fatal("EnablePprof should default to false")
+	}
 }
 
 func TestLoadDefaultsWhenPathEmpty(t *testing.T) {
@@ -179,6 +182,38 @@ func TestLoadEmptyFileUsesDefaults(t *testing.T) {
 	}
 	if cfg.Server.HTTPAddr != Default().Server.HTTPAddr {
 		t.Fatalf("HTTPAddr = %q, want default", cfg.Server.HTTPAddr)
+	}
+}
+
+func TestLoadEnablePprof(t *testing.T) {
+	path := writeTempConfig(t, `
+server:
+  enable_pprof: true
+`)
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if !cfg.Server.EnablePprof {
+		t.Fatal("EnablePprof = false, want true from YAML")
+	}
+
+	t.Setenv("CHRONICLE_ENABLE_PPROF", "false")
+	cfg, err = Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.EnablePprof {
+		t.Fatal("EnablePprof = true, want env override false")
+	}
+
+	enabled := true
+	cfg, err = Load("", Overrides{EnablePprof: &enabled})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if !cfg.Server.EnablePprof {
+		t.Fatal("EnablePprof = false, want CLI override true")
 	}
 }
 

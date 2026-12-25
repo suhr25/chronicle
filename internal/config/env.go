@@ -110,6 +110,9 @@ func applyEnv(cfg *Config) error {
 	setDuration("INGEST_FLUSH_INTERVAL", &cfg.Ingest.FlushInterval)
 
 	setString("OTLP_GRPC_ADDR", &cfg.OTLP.GRPCAddr)
+	setBool("ENABLE_PPROF", &cfg.Server.EnablePprof)
+	setBool("SERVER_ENABLE_PPROF", &cfg.Server.EnablePprof)
+
 	setBool("OTLP_GRPC_ENABLED", &cfg.OTLP.GRPCEnabled)
 	setByteSize("OTLP_MAX_RECV_MSG_BYTES", &cfg.OTLP.MaxRecvMsgBytes)
 

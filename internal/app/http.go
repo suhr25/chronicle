@@ -10,15 +10,19 @@ import (
 
 	"github.com/suhr25/chronicle/internal/api"
 	"github.com/suhr25/chronicle/internal/config"
+	"github.com/suhr25/chronicle/internal/metrics"
 )
 
-// HTTPServer is a lifecycle-managed HTTP listener. Health endpoints are always
-// registered; ingest and query handlers attach to the same mux.
+// HTTPServer is a lifecycle-managed HTTP listener. Health, metrics, and
+// optional pprof endpoints are always registered; ingest and query handlers
+// attach to the same mux.
 type HTTPServer struct {
-	cfg    config.ServerConfig
-	log    *slog.Logger
-	mux    *http.ServeMux
-	server *http.Server
+	cfg     config.ServerConfig
+	log     *slog.Logger
+	mux     *http.ServeMux
+	server  *http.Server
+	metrics *metrics.Registry
+	health  *metrics.HealthChecker
 
 	mu       sync.Mutex
 	listener net.Listener
@@ -32,13 +36,23 @@ func NewHTTPServer(cfg config.ServerConfig, logger *slog.Logger) *HTTPServer {
 		logger = slog.Default()
 	}
 	mux := http.NewServeMux()
+	reg := metrics.NewRegistry()
+	health := metrics.NewHealthChecker()
+	metrics.RegisterCollectors(reg, metrics.Sources{Started: health.StartedAt()})
+
 	s := &HTTPServer{
-		cfg: cfg,
-		log: logger,
-		mux: mux,
+		cfg:     cfg,
+		log:     logger,
+		mux:     mux,
+		metrics: reg,
+		health:  health,
 	}
-	mux.HandleFunc("/healthz", s.handleHealth)
-	mux.HandleFunc("/readyz", s.handleHealth)
+	mux.Handle("GET /healthz", health.LiveHandler())
+	mux.Handle("GET /readyz", health.ReadyHandler())
+	mux.Handle("GET /metrics", reg.Handler())
+	if cfg.EnablePprof {
+		metrics.MountPprof(mux)
+	}
 	return s
 }
 
@@ -53,10 +67,18 @@ func (s *HTTPServer) Addr() string {
 }
 
 // Handler returns the HTTP handler, useful for tests.
-func (s *HTTPServer) Handler() http.Handler { return api.Wrap(s.mux) }
+func (s *HTTPServer) Handler() http.Handler {
+	return s.metrics.Instrument(api.Wrap(s.mux))
+}
 
 // Mux returns the server mux so other components can register routes.
 func (s *HTTPServer) Mux() *http.ServeMux { return s.mux }
+
+// Metrics returns the process metrics registry.
+func (s *HTTPServer) Metrics() *metrics.Registry { return s.metrics }
+
+// Health returns the process health checker.
+func (s *HTTPServer) Health() *metrics.HealthChecker { return s.health }
 
 // Start implements Component.
 func (s *HTTPServer) Start(ctx context.Context) error {
@@ -84,7 +106,7 @@ func (s *HTTPServer) Start(ctx context.Context) error {
 	srv := s.server
 	s.mu.Unlock()
 
-	s.log.Info("http server listening", "addr", s.Addr())
+	s.log.Info("http server listening", "addr", s.Addr(), "pprof", s.cfg.EnablePprof)
 
 	go func() {
 		if serveErr := srv.Serve(ln); serveErr != nil && serveErr != http.ErrServerClosed {
@@ -96,6 +118,9 @@ func (s *HTTPServer) Start(ctx context.Context) error {
 
 // Stop implements Component.
 func (s *HTTPServer) Stop(ctx context.Context) error {
+	if s.health != nil {
+		s.health.SetDraining(true)
+	}
 	s.mu.Lock()
 	srv := s.server
 	cancel := s.cancel
@@ -111,10 +136,4 @@ func (s *HTTPServer) Stop(ctx context.Context) error {
 		return fmt.Errorf("shutdown http server: %w", err)
 	}
 	return nil
-}
-
-func (s *HTTPServer) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`{"status":"ok"}`))
 }

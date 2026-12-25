@@ -103,4 +103,7 @@ func applyOverrides(cfg *Config, overrides Overrides) {
 	if overrides.LogFormat != nil {
 		cfg.Logging.Format = *overrides.LogFormat
 	}
+	if overrides.EnablePprof != nil {
+		cfg.Server.EnablePprof = *overrides.EnablePprof
+	}
 }
