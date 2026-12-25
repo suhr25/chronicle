@@ -11,11 +11,12 @@ import (
 	"github.com/suhr25/chronicle/internal/api"
 	"github.com/suhr25/chronicle/internal/config"
 	"github.com/suhr25/chronicle/internal/metrics"
+	"github.com/suhr25/chronicle/internal/ui"
 )
 
-// HTTPServer is a lifecycle-managed HTTP listener. Health, metrics, and
-// optional pprof endpoints are always registered; ingest and query handlers
-// attach to the same mux.
+// HTTPServer is a lifecycle-managed HTTP listener. Health, metrics, the
+// embedded dashboard, and optional pprof endpoints are always registered;
+// ingest and query handlers attach to the same mux.
 type HTTPServer struct {
 	cfg     config.ServerConfig
 	log     *slog.Logger
@@ -53,6 +54,7 @@ func NewHTTPServer(cfg config.ServerConfig, logger *slog.Logger) *HTTPServer {
 	if cfg.EnablePprof {
 		metrics.MountPprof(mux)
 	}
+	ui.Register(mux)
 	return s
 }
 
