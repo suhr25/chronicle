@@ -6,7 +6,7 @@ Chronicle is a high-performance, single-binary Log & Trace Observability Engine 
 
 Chronicle is organized as a modular Go binary:
 
-- **CLI (`cmd/chronicle`)** — process entrypoint with `serve` and `version` commands.
+- **CLI (`cmd/chronicle`)** — process entrypoint with `serve`, `bench`, and `version` commands.
 - **Configuration (`internal/config`)** — typed settings loaded from defaults, YAML, `CHRONICLE_*` environment variables, and CLI flags.
 - **Logging (`internal/logging`)** — structured `log/slog` output in JSON or text.
 - **Application runtime (`internal/app`)** — component lifecycle (`Start`/`Stop`) and graceful shutdown on `SIGINT`/`SIGTERM`.
@@ -28,6 +28,7 @@ Chronicle is organized as a modular Go binary:
 - **Alerting (`internal/alert`)** — CQL alerting rules with pending/firing/resolved state, cooldown, HMAC-signed webhooks, and `/v1/alerts` HTTP endpoints.
 - **Metrics (`internal/metrics`)** — Prometheus self-metrics, component-aware `/healthz` and `/readyz` probes, and optional pprof handlers.
 - **Web UI (`internal/ui`)** — embedded dark-mode dashboard served from the Chronicle binary at `/`, with Log Explorer, Live Tail, Trace Waterfall, Service Map, and Alerts views.
+- **Load generator (`internal/loadgen`)** — correlated e-commerce traces and logs exported over JSON HTTP, OTLP/HTTP, or OTLP/gRPC, with throughput and latency reports.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
 The current runtime opens the storage engine, starts the ingest pipeline, and serves `/` (embedded Web UI), `/healthz`, `/readyz`, `/metrics`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, `GET /v1/tail/ws`, and `/v1/alerts` rule and history routes. `/debug/pprof/` is mounted only when pprof is enabled. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush. After `chronicle serve`, open `http://localhost:8080/` to use the dashboard.
@@ -59,6 +60,9 @@ make lint
 
 # Print build metadata
 ./bin/chronicle version
+
+# Drive the dashboard with correlated demo traffic
+./bin/chronicle bench --protocol http --url http://localhost:8080 --duration 15s
 ```
 
 Useful `serve` flags:
@@ -99,6 +103,8 @@ PR 16 adds `internal/alert`, which stores CQL alerting rules, evaluates them on 
 PR 17 adds `internal/metrics`, which scrapes Prometheus text metrics for HTTP, storage, ingest, live tail, alerting, and the Go runtime. `/healthz` reports process liveness, `/readyz` runs component checks and returns 503 while draining or when a check fails, and `/debug/pprof/` mounts only when `enable_pprof`, `CHRONICLE_ENABLE_PPROF`, or `--pprof` is set.
 
 PR 18 adds `internal/ui`, which embeds a self-contained dark-mode dashboard in the Chronicle binary with `embed.FS`. Opening `/` loads Log Explorer, Live Tail, Trace Waterfall, Service Map, and Alerts views that call the existing `/v1` APIs. Static assets are served from the same process with no external CDN or Node build step.
+
+PR 19 adds `internal/loadgen` and `chronicle bench`, which emit correlated multi-span traces and trace-linked logs for a multi-service e-commerce topology. The generator can export JSON batches to `/v1/logs` and `/v1/spans`, OTLP protobuf to `/v1/otlp/logs` and `/v1/otlp/traces`, or OTLP/gRPC on `:4317`. `chronicle bench` prints a throughput and latency summary, supports `--json`, and still reports results after `SIGINT`/`SIGTERM`.
 
 ## License
 

@@ -29,6 +29,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "serve":
 		return runServe(args[1:], stdout, stderr)
+	case "bench":
+		return runBench(args[1:], stdout, stderr)
 	case "version", "-v", "--version":
 		writef(stdout, "%s\n", version.String())
 		return 0
@@ -122,6 +124,7 @@ Usage:
 
 Commands:
   serve      Start the Chronicle server
+  bench      Generate correlated traces and logs against a Chronicle target
   version    Print build metadata
   help       Show this help text
 
@@ -133,6 +136,17 @@ Serve flags:
   --log-level    Log level: debug, info, warn, error
   --log-format   Log format: json, text
   --pprof        Enable /debug/pprof profiling handlers
+
+Bench flags:
+  --protocol     Export protocol: http, otlp-http, otlp-grpc
+  --url          Chronicle HTTP base URL
+  --grpc-addr    OTLP gRPC target address
+  --duration     How long to generate traffic
+  --rate         Traces per second (0 = max throughput)
+  --workers      Concurrent export workers
+  --batch-size   Traces per export batch
+  --error-rate   Fraction of traces that fail
+  --json         Print the summary report as JSON
 `)
 	writef(w, "%s\n", usage)
 }
