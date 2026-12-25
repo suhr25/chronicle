@@ -98,7 +98,8 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 	liveTail := app.NewTail(ing, httpServer, logger)
 	otlpRecv := app.NewOTLP(cfg.OTLP, ing, httpServer, logger)
 	queryAPI := app.NewQuery(store, ing, httpServer, logger)
-	runner := app.New(cfg, logger, []app.Component{store, ing, liveTail, otlpRecv, queryAPI, httpServer})
+	alerts := app.NewAlert(cfg.Storage, store, httpServer, logger)
+	runner := app.New(cfg, logger, []app.Component{store, ing, liveTail, otlpRecv, queryAPI, alerts, httpServer})
 	if err := runner.Run(context.Background()); err != nil {
 		logger.Error("chronicle exited with error", "error", err)
 		return 1
