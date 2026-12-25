@@ -92,8 +92,9 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	store := app.NewStorage(cfg.Storage)
 	httpServer := app.NewHTTPServer(cfg.Server, logger)
-	runner := app.New(cfg, logger, []app.Component{httpServer})
+	runner := app.New(cfg, logger, []app.Component{store, httpServer})
 	if err := runner.Run(context.Background()); err != nil {
 		logger.Error("chronicle exited with error", "error", err)
 		return 1
