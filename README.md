@@ -1,1 +1,61 @@
-# chronicle
+# Chronicle
+
+Chronicle is a high-performance, single-binary Log & Trace Observability Engine written in Go. It is designed to ingest, store, and query logs and traces from a single process with a small operational footprint.
+
+## Architecture
+
+Chronicle is organized as a modular Go binary:
+
+- **CLI (`cmd/chronicle`)** — process entrypoint with `serve` and `version` commands.
+- **Configuration (`internal/config`)** — typed settings loaded from defaults, YAML, `CHRONICLE_*` environment variables, and CLI flags.
+- **Logging (`internal/logging`)** — structured `log/slog` output in JSON or text.
+- **Application runtime (`internal/app`)** — component lifecycle (`Start`/`Stop`) and graceful shutdown on `SIGINT`/`SIGTERM`.
+- **Version metadata (`internal/version`)** — build information injected at compile time.
+
+The current runtime starts an HTTP listener with `/healthz` and `/readyz`. Ingest, WAL/storage, query, and the gRPC API plug into the same lifecycle in later revisions.
+
+```
+ clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query
+                  │
+                  └── chronicle serve
+```
+
+## Quickstart
+
+Requirements: Go 1.22 or newer.
+
+```bash
+# Build
+make build
+
+# Run tests
+make test
+make test-race
+
+# Static checks
+make vet
+make lint
+
+# Start the server with the sample config
+./bin/chronicle serve --config configs/chronicle.example.yaml
+
+# Print build metadata
+./bin/chronicle version
+```
+
+Useful `serve` flags:
+
+| Flag | Description |
+| --- | --- |
+| `--config` | Path to a YAML configuration file |
+| `--http-addr` | HTTP listen address |
+| `--grpc-addr` | gRPC listen address |
+| `--data-dir` | Storage data directory |
+| `--log-level` | `debug`, `info`, `warn`, or `error` |
+| `--log-format` | `json` or `text` |
+
+Configuration precedence, from lowest to highest: built-in defaults, YAML file, `CHRONICLE_*` environment variables, CLI flags.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

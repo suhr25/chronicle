@@ -1,0 +1,90 @@
+package config
+
+import (
+	"fmt"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// durationNode unmarshals Go duration strings such as "15s" or "168h".
+type durationNode struct {
+	value time.Duration
+}
+
+func (d *durationNode) UnmarshalYAML(value *yaml.Node) error {
+	if value == nil || value.Kind != yaml.ScalarNode {
+		return fmt.Errorf("duration must be a string such as \"15s\"")
+	}
+	parsed, err := time.ParseDuration(value.Value)
+	if err != nil {
+		return fmt.Errorf("invalid duration %q: %w", value.Value, err)
+	}
+	d.value = parsed
+	return nil
+}
+
+type rawConfig struct {
+	Server  rawServerConfig  `yaml:"server"`
+	Storage rawStorageConfig `yaml:"storage"`
+	Ingest  IngestConfig     `yaml:"ingest"`
+	Logging LoggingConfig    `yaml:"logging"`
+}
+
+type rawServerConfig struct {
+	HTTPAddr        *string       `yaml:"http_addr"`
+	GRPCAddr        *string       `yaml:"grpc_addr"`
+	ReadTimeout     *durationNode `yaml:"read_timeout"`
+	WriteTimeout    *durationNode `yaml:"write_timeout"`
+	IdleTimeout     *durationNode `yaml:"idle_timeout"`
+	ShutdownTimeout *durationNode `yaml:"shutdown_timeout"`
+}
+
+type rawStorageConfig struct {
+	DataDir      *string       `yaml:"data_dir"`
+	WALSyncMode  *string       `yaml:"wal_sync_mode"`
+	MemtableSize *ByteSize     `yaml:"memtable_size"`
+	Retention    *durationNode `yaml:"retention"`
+}
+
+func applyRaw(cfg *Config, raw rawConfig) {
+	if raw.Server.HTTPAddr != nil {
+		cfg.Server.HTTPAddr = *raw.Server.HTTPAddr
+	}
+	if raw.Server.GRPCAddr != nil {
+		cfg.Server.GRPCAddr = *raw.Server.GRPCAddr
+	}
+	if raw.Server.ReadTimeout != nil {
+		cfg.Server.ReadTimeout = raw.Server.ReadTimeout.value
+	}
+	if raw.Server.WriteTimeout != nil {
+		cfg.Server.WriteTimeout = raw.Server.WriteTimeout.value
+	}
+	if raw.Server.IdleTimeout != nil {
+		cfg.Server.IdleTimeout = raw.Server.IdleTimeout.value
+	}
+	if raw.Server.ShutdownTimeout != nil {
+		cfg.Server.ShutdownTimeout = raw.Server.ShutdownTimeout.value
+	}
+	if raw.Storage.DataDir != nil {
+		cfg.Storage.DataDir = *raw.Storage.DataDir
+	}
+	if raw.Storage.WALSyncMode != nil {
+		cfg.Storage.WALSyncMode = *raw.Storage.WALSyncMode
+	}
+	if raw.Storage.MemtableSize != nil {
+		cfg.Storage.MemtableSize = *raw.Storage.MemtableSize
+	}
+	if raw.Storage.Retention != nil {
+		cfg.Storage.Retention = raw.Storage.Retention.value
+	}
+	cfg.Logging.Level = firstNonEmpty(raw.Logging.Level, cfg.Logging.Level)
+	cfg.Logging.Format = firstNonEmpty(raw.Logging.Format, cfg.Logging.Format)
+}
+
+func firstNonEmpty(value, fallback string) string {
+	if value != "" {
+		return value
+	}
+	return fallback
+}

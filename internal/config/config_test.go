@@ -1,0 +1,407 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDefaultIsValid(t *testing.T) {
+	t.Parallel()
+
+	cfg := Default()
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("default config should be valid: %v", err)
+	}
+	if cfg.Server.HTTPAddr != ":8080" {
+		t.Fatalf("HTTPAddr = %q, want :8080", cfg.Server.HTTPAddr)
+	}
+	if cfg.Storage.WALSyncMode != WALSyncBatch {
+		t.Fatalf("WALSyncMode = %q, want %q", cfg.Storage.WALSyncMode, WALSyncBatch)
+	}
+	if cfg.Storage.MemtableSize != 64<<20 {
+		t.Fatalf("MemtableSize = %d, want %d", cfg.Storage.MemtableSize, 64<<20)
+	}
+}
+
+func TestLoadDefaultsWhenPathEmpty(t *testing.T) {
+	cfg, err := Load("", Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Logging.Level != "info" {
+		t.Fatalf("Logging.Level = %q, want info", cfg.Logging.Level)
+	}
+}
+
+func TestLoadYAMLOverridesDefaults(t *testing.T) {
+	path := writeTempConfig(t, `
+server:
+  http_addr: "127.0.0.1:18080"
+  grpc_addr: "127.0.0.1:19090"
+  read_timeout: 5s
+  write_timeout: 6s
+  idle_timeout: 7s
+  shutdown_timeout: 8s
+storage:
+  data_dir: "/tmp/chronicle-test"
+  wal_sync_mode: always
+  memtable_size: 32MiB
+  retention: 24h
+ingest:
+  max_batch_size: 50
+  queue_depth: 75
+  rate_limit: 10
+logging:
+  level: debug
+  format: text
+`)
+
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.HTTPAddr != "127.0.0.1:18080" {
+		t.Fatalf("HTTPAddr = %q", cfg.Server.HTTPAddr)
+	}
+	if cfg.Server.ReadTimeout != 5*time.Second {
+		t.Fatalf("ReadTimeout = %s", cfg.Server.ReadTimeout)
+	}
+	if cfg.Storage.WALSyncMode != WALSyncAlways {
+		t.Fatalf("WALSyncMode = %q", cfg.Storage.WALSyncMode)
+	}
+	if cfg.Storage.MemtableSize != 32<<20 {
+		t.Fatalf("MemtableSize = %d, want %d", cfg.Storage.MemtableSize, 32<<20)
+	}
+	if cfg.Storage.Retention != 24*time.Hour {
+		t.Fatalf("Retention = %s", cfg.Storage.Retention)
+	}
+	if cfg.Ingest.MaxBatchSize != 50 || cfg.Ingest.QueueDepth != 75 || cfg.Ingest.RateLimit != 10 {
+		t.Fatalf("ingest = %+v", cfg.Ingest)
+	}
+	if cfg.Logging.Level != "debug" || cfg.Logging.Format != "text" {
+		t.Fatalf("logging = %+v", cfg.Logging)
+	}
+}
+
+func TestLoadPartialYAMLKeepsDefaults(t *testing.T) {
+	path := writeTempConfig(t, `
+server:
+  http_addr: "127.0.0.1:18081"
+`)
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.HTTPAddr != "127.0.0.1:18081" {
+		t.Fatalf("HTTPAddr = %q", cfg.Server.HTTPAddr)
+	}
+	if cfg.Server.GRPCAddr != Default().Server.GRPCAddr {
+		t.Fatalf("GRPCAddr = %q, want default", cfg.Server.GRPCAddr)
+	}
+	if cfg.Ingest.MaxBatchSize != Default().Ingest.MaxBatchSize {
+		t.Fatalf("MaxBatchSize = %d, want default", cfg.Ingest.MaxBatchSize)
+	}
+}
+
+func TestLoadExplicitZeroRateLimit(t *testing.T) {
+	path := writeTempConfig(t, `
+ingest:
+  rate_limit: 0
+`)
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Ingest.RateLimit != 0 {
+		t.Fatalf("RateLimit = %d, want 0", cfg.Ingest.RateLimit)
+	}
+}
+
+func TestLoadRejectsUnknownFields(t *testing.T) {
+	path := writeTempConfig(t, `
+server:
+  http_addr: ":8080"
+  unknown_field: true
+`)
+	_, err := Load(path, Overrides{})
+	if err == nil {
+		t.Fatal("expected error for unknown YAML field")
+	}
+	if !strings.Contains(err.Error(), "unknown_field") && !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("error %q should mention the unknown field", err)
+	}
+}
+
+func TestLoadMissingFile(t *testing.T) {
+	_, err := Load(filepath.Join(t.TempDir(), "missing.yaml"), Overrides{})
+	if err == nil {
+		t.Fatal("expected error for missing file")
+	}
+	if !strings.Contains(err.Error(), "read config file") {
+		t.Fatalf("error %q should mention reading the file", err)
+	}
+}
+
+func TestLoadInvalidYAML(t *testing.T) {
+	path := writeTempConfig(t, "server: [unterminated")
+	_, err := Load(path, Overrides{})
+	if err == nil {
+		t.Fatal("expected error for invalid YAML")
+	}
+}
+
+func TestLoadEmptyFileUsesDefaults(t *testing.T) {
+	path := writeTempConfig(t, "")
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.HTTPAddr != Default().Server.HTTPAddr {
+		t.Fatalf("HTTPAddr = %q, want default", cfg.Server.HTTPAddr)
+	}
+}
+
+func TestEnvOverridesFileAndDefaults(t *testing.T) {
+	path := writeTempConfig(t, `
+server:
+  http_addr: "127.0.0.1:18080"
+logging:
+  level: debug
+`)
+	t.Setenv("CHRONICLE_SERVER_HTTP_ADDR", "127.0.0.1:28080")
+	t.Setenv("CHRONICLE_LOGGING_LEVEL", "warn")
+	t.Setenv("CHRONICLE_STORAGE_MEMTABLE_SIZE", "8MiB")
+	t.Setenv("CHRONICLE_SERVER_SHUTDOWN_TIMEOUT", "12s")
+	t.Setenv("CHRONICLE_INGEST_QUEUE_DEPTH", "42")
+
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.HTTPAddr != "127.0.0.1:28080" {
+		t.Fatalf("HTTPAddr = %q, want env override", cfg.Server.HTTPAddr)
+	}
+	if cfg.Logging.Level != "warn" {
+		t.Fatalf("Level = %q, want warn", cfg.Logging.Level)
+	}
+	if cfg.Storage.MemtableSize != 8<<20 {
+		t.Fatalf("MemtableSize = %d", cfg.Storage.MemtableSize)
+	}
+	if cfg.Server.ShutdownTimeout != 12*time.Second {
+		t.Fatalf("ShutdownTimeout = %s", cfg.Server.ShutdownTimeout)
+	}
+	if cfg.Ingest.QueueDepth != 42 {
+		t.Fatalf("QueueDepth = %d", cfg.Ingest.QueueDepth)
+	}
+}
+
+func TestEnvAliasesAndQualifiedKeys(t *testing.T) {
+	t.Setenv("CHRONICLE_HTTP_ADDR", "127.0.0.1:18080")
+	t.Setenv("CHRONICLE_SERVER_HTTP_ADDR", "127.0.0.1:28080")
+	t.Setenv("CHRONICLE_LOG_FORMAT", "text")
+
+	cfg, err := Load("", Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.HTTPAddr != "127.0.0.1:28080" {
+		t.Fatalf("qualified env key should win, got %q", cfg.Server.HTTPAddr)
+	}
+	if cfg.Logging.Format != "text" {
+		t.Fatalf("Format = %q, want text", cfg.Logging.Format)
+	}
+}
+
+func TestFlagOverridesBeatEnv(t *testing.T) {
+	t.Setenv("CHRONICLE_SERVER_HTTP_ADDR", "127.0.0.1:28080")
+	t.Setenv("CHRONICLE_LOGGING_LEVEL", "error")
+
+	httpAddr := "127.0.0.1:38080"
+	level := "debug"
+	cfg, err := Load("", Overrides{HTTPAddr: &httpAddr, LogLevel: &level})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.Server.HTTPAddr != httpAddr {
+		t.Fatalf("HTTPAddr = %q, want flag override", cfg.Server.HTTPAddr)
+	}
+	if cfg.Logging.Level != "debug" {
+		t.Fatalf("Level = %q, want debug", cfg.Logging.Level)
+	}
+}
+
+func TestInvalidEnvDuration(t *testing.T) {
+	t.Setenv("CHRONICLE_SERVER_READ_TIMEOUT", "not-a-duration")
+	_, err := Load("", Overrides{})
+	if err == nil {
+		t.Fatal("expected error for invalid duration env var")
+	}
+	if !strings.Contains(err.Error(), "CHRONICLE_SERVER_READ_TIMEOUT") {
+		t.Fatalf("error %q should name the env var", err)
+	}
+}
+
+func TestInvalidEnvInteger(t *testing.T) {
+	t.Setenv("CHRONICLE_INGEST_MAX_BATCH_SIZE", "many")
+	_, err := Load("", Overrides{})
+	if err == nil {
+		t.Fatal("expected error for invalid integer env var")
+	}
+	if !strings.Contains(err.Error(), "CHRONICLE_INGEST_MAX_BATCH_SIZE") {
+		t.Fatalf("error %q should name the env var", err)
+	}
+}
+
+func TestValidateErrors(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		mutate func(*Config)
+		want   string
+	}{
+		{
+			name:   "bad http addr",
+			mutate: func(c *Config) { c.Server.HTTPAddr = "8080" },
+			want:   "server.http_addr",
+		},
+		{
+			name:   "same listen addrs",
+			mutate: func(c *Config) { c.Server.GRPCAddr = c.Server.HTTPAddr },
+			want:   "must be different",
+		},
+		{
+			name:   "non-positive timeout",
+			mutate: func(c *Config) { c.Server.IdleTimeout = 0 },
+			want:   "server.idle_timeout",
+		},
+		{
+			name:   "empty data dir",
+			mutate: func(c *Config) { c.Storage.DataDir = "  " },
+			want:   "storage.data_dir",
+		},
+		{
+			name:   "bad wal mode",
+			mutate: func(c *Config) { c.Storage.WALSyncMode = "sometimes" },
+			want:   "storage.wal_sync_mode",
+		},
+		{
+			name:   "zero memtable",
+			mutate: func(c *Config) { c.Storage.MemtableSize = 0 },
+			want:   "storage.memtable_size",
+		},
+		{
+			name:   "zero retention",
+			mutate: func(c *Config) { c.Storage.Retention = 0 },
+			want:   "storage.retention",
+		},
+		{
+			name:   "zero batch size",
+			mutate: func(c *Config) { c.Ingest.MaxBatchSize = 0 },
+			want:   "ingest.max_batch_size",
+		},
+		{
+			name:   "negative rate limit",
+			mutate: func(c *Config) { c.Ingest.RateLimit = -1 },
+			want:   "ingest.rate_limit",
+		},
+		{
+			name:   "bad log level",
+			mutate: func(c *Config) { c.Logging.Level = "trace" },
+			want:   "logging.level",
+		},
+		{
+			name:   "bad log format",
+			mutate: func(c *Config) { c.Logging.Format = "xml" },
+			want:   "logging.format",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := Default()
+			tc.mutate(&cfg)
+			err := cfg.Validate()
+			if err == nil {
+				t.Fatal("expected validation error")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error %q does not contain %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseByteSize(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		in   string
+		want ByteSize
+	}{
+		{in: "1024", want: 1024},
+		{in: "64MiB", want: 64 << 20},
+		{in: "64MB", want: 64_000_000},
+		{in: "1GiB", want: 1 << 30},
+		{in: "2K", want: 2048},
+		{in: "1.5KiB", want: 1536},
+	}
+	for _, tc := range cases {
+		got, err := ParseByteSize(tc.in)
+		if err != nil {
+			t.Fatalf("ParseByteSize(%q) unexpected error: %v", tc.in, err)
+		}
+		if got != tc.want {
+			t.Fatalf("ParseByteSize(%q) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+
+	if _, err := ParseByteSize(""); err == nil {
+		t.Fatal("expected error for empty size")
+	}
+	if _, err := ParseByteSize("-1"); err == nil {
+		t.Fatal("expected error for negative size")
+	}
+	if _, err := ParseByteSize("abc"); err == nil {
+		t.Fatal("expected error for invalid size")
+	}
+}
+
+func TestLoadExampleConfig(t *testing.T) {
+	path := filepath.Join("..", "..", "configs", "chronicle.example.yaml")
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("example config missing: %v", err)
+	}
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("example config should load: %v", err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("example config should be valid: %v", err)
+	}
+}
+
+func TestInvalidYAMLDuration(t *testing.T) {
+	path := writeTempConfig(t, `
+server:
+  read_timeout: nope
+`)
+	_, err := Load(path, Overrides{})
+	if err == nil {
+		t.Fatal("expected error for invalid YAML duration")
+	}
+}
+
+func writeTempConfig(t *testing.T, contents string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "chronicle.yaml")
+	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
+		t.Fatalf("write temp config: %v", err)
+	}
+	return path
+}
