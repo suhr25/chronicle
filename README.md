@@ -25,9 +25,10 @@ Chronicle is organized as a modular Go binary:
 - **Trace assembly (`internal/trace`)** — waterfall trees, critical-path metrics, and service dependency graphs built from stored spans.
 - **Query HTTP API (`internal/api`)** — CQL query, cursor pagination, trace waterfall, service, and telemetry endpoints with CORS for browser clients.
 - **Live tail (`internal/tail`)** — fan-out broker with CQL-filtered SSE (`GET /v1/tail`) and WebSocket (`GET /v1/tail/ws`) streams fed by the ingest pipeline.
+- **Alerting (`internal/alert`)** — CQL alerting rules with pending/firing/resolved state, cooldown, HMAC-signed webhooks, and `/v1/alerts` HTTP endpoints.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, and `GET /v1/tail/ws`. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
+The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, `GET /v1/tail/ws`, and `/v1/alerts` rule and history routes. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query
@@ -89,6 +90,8 @@ PR 13 adds `internal/trace`, which assembles stored spans into start-time-ordere
 PR 14 adds `internal/api`, which serves `GET`/`POST /v1/query` with CQL, time bounds, and cursor pagination, plus `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, and `GET /v1/stats`.
 
 PR 15 adds `internal/tail`, which fans accepted logs and spans out to live subscribers. `GET /v1/tail` streams Server-Sent Events and `GET /v1/tail/ws` upgrades to a WebSocket. Both accept an optional CQL filter and a `target` of `logs`, `spans`, or `all`. Slow consumers never stall ingestion: overflow is counted and dropped.
+
+PR 16 adds `internal/alert`, which stores CQL alerting rules, evaluates them on a schedule against the query engine, tracks pending/firing/resolved state per group, and delivers HMAC-signed webhook notifications. Rules persist in `rules.json` under the data directory. HTTP routes cover rule CRUD, on-demand evaluation, active alerts, and transition history. JSON responses omit webhook secrets.
 
 ## License
 
