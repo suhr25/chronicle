@@ -450,6 +450,37 @@ func (w *WAL) Stats() Stats {
 	return stats
 }
 
+// SizeBytes returns the current on-disk WAL size, including buffered bytes on
+// the active segment. SizeBytes is safe for concurrent use.
+func (w *WAL) SizeBytes() int64 {
+	if w == nil {
+		return 0
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	segs, err := listSegments(w.opts.Dir)
+	if err != nil {
+		return w.size
+	}
+	var total int64
+	for _, seg := range segs {
+		if seg.ID == w.active && !w.closed {
+			total += w.size
+			continue
+		}
+		info, statErr := os.Stat(seg.Path)
+		if statErr != nil {
+			continue
+		}
+		total += info.Size()
+	}
+	if total == 0 {
+		return w.size
+	}
+	return total
+}
+
 // Close flushes and syncs the active segment, stops the background sync loop,
 // and releases file handles. Close is idempotent.
 func (w *WAL) Close() error {

@@ -12,6 +12,8 @@ server:
   idle_timeout: 60s
   # Maximum time allowed for graceful shutdown.
   shutdown_timeout: 30s
+  # Expose /debug/pprof handlers. Keep false unless actively profiling.
+  enable_pprof: false
 
 storage:
   # Directory for WAL segments, SSTables, and local metadata.

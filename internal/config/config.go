@@ -29,6 +29,7 @@ type ServerConfig struct {
 	WriteTimeout    time.Duration `yaml:"write_timeout"`
 	IdleTimeout     time.Duration `yaml:"idle_timeout"`
 	ShutdownTimeout time.Duration `yaml:"shutdown_timeout"`
+	EnablePprof     bool          `yaml:"enable_pprof"`
 }
 
 // StorageConfig controls local persistence.
@@ -71,11 +72,12 @@ type LoggingConfig struct {
 
 // Overrides are optional CLI flag values. Nil fields are left unchanged.
 type Overrides struct {
-	HTTPAddr  *string
-	GRPCAddr  *string
-	DataDir   *string
-	LogLevel  *string
-	LogFormat *string
+	HTTPAddr    *string
+	GRPCAddr    *string
+	DataDir     *string
+	LogLevel    *string
+	LogFormat   *string
+	EnablePprof *bool
 }
 
 // Default returns a fully populated configuration with production-safe defaults.

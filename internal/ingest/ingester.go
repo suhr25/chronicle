@@ -113,7 +113,17 @@ func (ing *Ingester) Config() Config {
 
 // Stats returns a snapshot of ingest counters.
 func (ing *Ingester) Stats() Stats {
-	return ing.stats.snapshot()
+	if ing == nil {
+		return Stats{}
+	}
+	stats := ing.stats.snapshot()
+	stats.QueueDepth = ing.queuedRecords.Load()
+	return stats
+}
+
+// Accepting reports whether the pipeline is started and still admitting work.
+func (ing *Ingester) Accepting() bool {
+	return ing != nil && ing.started.Load() && !ing.closed.Load()
 }
 
 // SubmitLogs admits logs into the bounded queue and waits until they are flushed.

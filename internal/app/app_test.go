@@ -246,12 +246,15 @@ func TestHTTPServerHealthAndShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	var payload map[string]string
+	var payload struct {
+		Status        string  `json:"status"`
+		UptimeSeconds float64 `json:"uptime_seconds"`
+	}
 	if err = json.Unmarshal(body, &payload); err != nil {
 		t.Fatalf("health body is not JSON: %v", err)
 	}
-	if payload["status"] != "ok" {
-		t.Fatalf("status payload = %v", payload)
+	if payload.Status != "ok" {
+		t.Fatalf("status payload = %+v", payload)
 	}
 
 	readyReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+server.Addr()+"/readyz", nil)
