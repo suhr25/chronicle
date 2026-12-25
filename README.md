@@ -19,9 +19,10 @@ Chronicle is organized as a modular Go binary:
 - **Storage engine (`internal/storage`)** — WAL, memtable, and block coordinator with background flush, crash recovery, and unified log/trace queries.
 - **Compaction (`internal/compaction`)** — background block merging and TTL retention that preserve query results and WAL recovery LSNs.
 - **Ingest (`internal/ingest`)** — HTTP JSON/NDJSON log and span ingestion with gzip/zstd decoding, payload caps, rate limiting, and bounded-queue backpressure.
+- **OTLP (`internal/otlp`)** — OpenTelemetry HTTP and gRPC receivers that translate OTLP logs and traces into the ingest pipeline.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, and `POST /v1/spans`. Query and the gRPC API plug into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
+The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, and `POST /v1/traces`. OTLP/gRPC listens on `:4317` by default. Query plugs into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query

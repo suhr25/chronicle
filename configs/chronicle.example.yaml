@@ -50,6 +50,14 @@ ingest:
   # How long the ingest worker waits before flushing a partial micro-batch.
   flush_interval: 50ms
 
+otlp:
+  # OTLP/gRPC listen address. Standard OpenTelemetry clients default to :4317.
+  grpc_addr: ":4317"
+  # Set false to serve OTLP only over HTTP.
+  grpc_enabled: true
+  # Maximum inbound OTLP gRPC message size. Accepts bytes or sizes such as 4MiB.
+  max_recv_msg_bytes: 4MiB
+
 logging:
   # Log verbosity: debug | info | warn | error
   level: info

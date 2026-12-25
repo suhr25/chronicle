@@ -55,6 +55,18 @@ func applyEnv(cfg *Config) error {
 		}
 		*dest = parsed
 	}
+	setBool := func(key string, dest *bool) {
+		v, ok := lookupEnv(key)
+		if !ok {
+			return
+		}
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("%s%s: invalid boolean %q", envPrefix, key, v))
+			return
+		}
+		*dest = parsed
+	}
 
 	// Short aliases matching CLI flag names. Fully qualified keys win.
 	setString("HTTP_ADDR", &cfg.Server.HTTPAddr)
@@ -96,6 +108,10 @@ func applyEnv(cfg *Config) error {
 	}
 	_ = setInt("INGEST_RATE_LIMIT_BURST", &cfg.Ingest.RateLimitBurst)
 	setDuration("INGEST_FLUSH_INTERVAL", &cfg.Ingest.FlushInterval)
+
+	setString("OTLP_GRPC_ADDR", &cfg.OTLP.GRPCAddr)
+	setBool("OTLP_GRPC_ENABLED", &cfg.OTLP.GRPCEnabled)
+	setByteSize("OTLP_MAX_RECV_MSG_BYTES", &cfg.OTLP.MaxRecvMsgBytes)
 
 	setString("LOGGING_LEVEL", &cfg.Logging.Level)
 	setString("LOGGING_FORMAT", &cfg.Logging.Format)

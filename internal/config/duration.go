@@ -28,7 +28,14 @@ type rawConfig struct {
 	Server  rawServerConfig  `yaml:"server"`
 	Storage rawStorageConfig `yaml:"storage"`
 	Ingest  rawIngestConfig  `yaml:"ingest"`
+	OTLP    rawOTLPConfig    `yaml:"otlp"`
 	Logging LoggingConfig    `yaml:"logging"`
+}
+
+type rawOTLPConfig struct {
+	GRPCAddr        *string   `yaml:"grpc_addr"`
+	GRPCEnabled     *bool     `yaml:"grpc_enabled"`
+	MaxRecvMsgBytes *ByteSize `yaml:"max_recv_msg_bytes"`
 }
 
 type rawServerConfig struct {
@@ -138,6 +145,15 @@ func applyRaw(cfg *Config, raw rawConfig) {
 	}
 	if raw.Ingest.FlushInterval != nil {
 		cfg.Ingest.FlushInterval = raw.Ingest.FlushInterval.value
+	}
+	if raw.OTLP.GRPCAddr != nil {
+		cfg.OTLP.GRPCAddr = *raw.OTLP.GRPCAddr
+	}
+	if raw.OTLP.GRPCEnabled != nil {
+		cfg.OTLP.GRPCEnabled = *raw.OTLP.GRPCEnabled
+	}
+	if raw.OTLP.MaxRecvMsgBytes != nil {
+		cfg.OTLP.MaxRecvMsgBytes = *raw.OTLP.MaxRecvMsgBytes
 	}
 	cfg.Logging.Level = firstNonEmpty(raw.Logging.Level, cfg.Logging.Level)
 	cfg.Logging.Format = firstNonEmpty(raw.Logging.Format, cfg.Logging.Format)

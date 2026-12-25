@@ -19,6 +19,20 @@ func (c Config) Validate() error {
 	if c.Server.HTTPAddr != "" && c.Server.HTTPAddr == c.Server.GRPCAddr {
 		errs = append(errs, "server.http_addr and server.grpc_addr must be different")
 	}
+	if c.OTLP.GRPCEnabled {
+		if err := validateListenAddr("otlp.grpc_addr", c.OTLP.GRPCAddr); err != nil {
+			errs = append(errs, err.Error())
+		}
+		if c.OTLP.GRPCAddr != "" && c.OTLP.GRPCAddr == c.Server.HTTPAddr {
+			errs = append(errs, "otlp.grpc_addr and server.http_addr must be different")
+		}
+		if c.OTLP.GRPCAddr != "" && c.OTLP.GRPCAddr == c.Server.GRPCAddr {
+			errs = append(errs, "otlp.grpc_addr and server.grpc_addr must be different")
+		}
+	}
+	if c.OTLP.MaxRecvMsgBytes <= 0 {
+		errs = append(errs, "otlp.max_recv_msg_bytes must be greater than 0")
+	}
 	if c.Server.ReadTimeout <= 0 {
 		errs = append(errs, "server.read_timeout must be greater than 0")
 	}

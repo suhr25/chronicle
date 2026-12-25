@@ -322,6 +322,7 @@ func testConfig() config.Config {
 	cfg := config.Default()
 	cfg.Server.HTTPAddr = "127.0.0.1:0"
 	cfg.Server.GRPCAddr = "127.0.0.1:0"
+	cfg.OTLP.GRPCAddr = "127.0.0.1:0"
 	cfg.Server.ShutdownTimeout = 2 * time.Second
 	return cfg
 }

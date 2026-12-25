@@ -17,6 +17,7 @@ type Config struct {
 	Server  ServerConfig  `yaml:"server"`
 	Storage StorageConfig `yaml:"storage"`
 	Ingest  IngestConfig  `yaml:"ingest"`
+	OTLP    OTLPConfig    `yaml:"otlp"`
 	Logging LoggingConfig `yaml:"logging"`
 }
 
@@ -53,6 +54,13 @@ type IngestConfig struct {
 	RateLimit       int           `yaml:"rate_limit"`
 	RateLimitBurst  int           `yaml:"rate_limit_burst"`
 	FlushInterval   time.Duration `yaml:"flush_interval"`
+}
+
+// OTLPConfig controls the OpenTelemetry Protocol gRPC receiver.
+type OTLPConfig struct {
+	GRPCAddr        string   `yaml:"grpc_addr"`
+	GRPCEnabled     bool     `yaml:"grpc_enabled"`
+	MaxRecvMsgBytes ByteSize `yaml:"max_recv_msg_bytes"`
 }
 
 // LoggingConfig controls process logs.
@@ -101,6 +109,11 @@ func Default() Config {
 			RateLimit:       0,
 			RateLimitBurst:  0,
 			FlushInterval:   50 * time.Millisecond,
+		},
+		OTLP: OTLPConfig{
+			GRPCAddr:        ":4317",
+			GRPCEnabled:     true,
+			MaxRecvMsgBytes: 4 << 20, // 4MiB
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
