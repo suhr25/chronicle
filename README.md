@@ -13,9 +13,10 @@ Chronicle is organized as a modular Go binary:
 - **Data model (`internal/model`)** — log entries, spans, identifiers, severity, and canonical labels.
 - **Binary codec (`internal/codec`)** — versioned log/span encoding and CRC32C-framed records for WAL and disk storage.
 - **Write-ahead log (`internal/wal`)** — crash-safe segmented WAL with rotation, sync policies, and torn-tail recovery.
+- **Memtable (`internal/memtable`)** — sharded in-memory write buffer with freeze/snapshot rotation and in-memory queries.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime starts an HTTP listener with `/healthz` and `/readyz`. Ingest, block storage, query, and the gRPC API plug into the same lifecycle in later revisions.
+The current runtime starts an HTTP listener with `/healthz` and `/readyz`. Ingest, block storage, query, and the gRPC API plug into the same lifecycle in later revisions. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query
