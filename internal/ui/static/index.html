@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chronicle</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 9h16v3H8zm0 5.5h12v3H8zm0 5.5h16v3H8z' fill='%233dd6c6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <strong>Chronicle</strong>
+          <span class="brand-sub">Log &amp; Trace Observability</span>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Dashboard">
+        <button type="button" class="tab is-active" data-tab="logs">Log Explorer</button>
+        <button type="button" class="tab" data-tab="tail">Live Tail</button>
+        <button type="button" class="tab" data-tab="traces">Trace Waterfall</button>
+        <button type="button" class="tab" data-tab="services">Service Map</button>
+        <button type="button" class="tab" data-tab="alerts">Alerts &amp; Engine</button>
+      </nav>
+      <div class="topbar-meta">
+        <span id="health-pill" class="pill pill-muted">checking</span>
+      </div>
+    </header>
+
+    <main>
+      <section id="panel-logs" class="panel is-active" data-panel="logs">
+        <div class="toolbar">
+          <label class="field grow">
+            <span>CQL query</span>
+            <input id="log-query" class="mono" type="text" spellcheck="false" placeholder='logs service="api" severity>=error ~"timeout"' value="logs">
+          </label>
+          <label class="field">
+            <span>Target</span>
+            <select id="log-target">
+              <option value="logs">logs</option>
+              <option value="spans">spans</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Range</span>
+            <select id="log-range">
+              <option value="15m">15m</option>
+              <option value="1h" selected>1h</option>
+              <option value="6h">6h</option>
+              <option value="24h">24h</option>
+            </select>
+          </label>
+          <button type="button" id="log-run" class="btn btn-primary">Run</button>
+        </div>
+        <div class="chips" id="log-chips">
+          <button type="button" class="chip" data-query='logs' data-target="logs">all logs</button>
+          <button type="button" class="chip" data-query='logs severity>=error' data-target="logs">errors</button>
+          <button type="button" class="chip" data-query='logs | count by (service)' data-target="logs">count by service</button>
+          <button type="button" class="chip" data-query='spans' data-target="spans">all spans</button>
+          <button type="button" class="chip" data-query='spans duration>200ms' data-target="spans">slow spans</button>
+          <button type="button" class="chip" data-query='spans status=error' data-target="spans">error spans</button>
+        </div>
+        <div id="log-stats" class="stats-bar muted">Run a query to inspect logs or spans. Ctrl+Enter / Cmd+Enter also runs.</div>
+        <div id="log-error" class="banner banner-error hidden"></div>
+        <div id="log-empty" class="empty hidden">No rows matched this query.</div>
+        <div class="table-wrap">
+          <table id="log-table" class="data-table hidden">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button type="button" id="log-more" class="btn hidden">Load More</button>
+        </div>
+      </section>
+
+      <section id="panel-tail" class="panel" data-panel="tail">
+        <div class="toolbar">
+          <label class="field grow">
+            <span>Live CQL filter</span>
+            <input id="tail-query" class="mono" type="text" spellcheck="false" placeholder="severity>=error">
+          </label>
+          <label class="field">
+            <span>Target</span>
+            <select id="tail-target">
+              <option value="logs">logs</option>
+              <option value="spans">spans</option>
+              <option value="all">all</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Transport</span>
+            <select id="tail-transport">
+              <option value="sse">EventSource</option>
+              <option value="ws">WebSocket</option>
+            </select>
+          </label>
+          <button type="button" id="tail-connect" class="btn btn-primary">Connect</button>
+          <button type="button" id="tail-pause" class="btn" disabled>Pause</button>
+          <button type="button" id="tail-clear" class="btn">Clear</button>
+        </div>
+        <div class="stats-bar">
+          <span id="tail-status" class="pill pill-muted">disconnected</span>
+          <span class="badge">EPS <strong id="tail-eps">0.0</strong></span>
+          <span class="badge">Dropped <strong id="tail-dropped">0</strong></span>
+          <label class="toggle"><input id="tail-autoscroll" type="checkbox" checked> Auto-scroll</label>
+        </div>
+        <div id="tail-error" class="banner banner-error hidden"></div>
+        <div id="tail-empty" class="empty">Connect to stream live logs and spans.</div>
+        <div id="tail-stream" class="stream" hidden></div>
+      </section>
+
+      <section id="panel-traces" class="panel" data-panel="traces">
+        <div class="toolbar">
+          <label class="field grow">
+            <span>Trace ID</span>
+            <input id="trace-id" class="mono" type="text" spellcheck="false" placeholder="4bf92f3577b34da6a3ce929d0e0e4736">
+          </label>
+          <button type="button" id="trace-run" class="btn btn-primary">Load Trace</button>
+        </div>
+        <div id="trace-summary" class="stats-bar muted">Search a trace ID or click one from Log Explorer or Live Tail.</div>
+        <div id="trace-error" class="banner banner-error hidden"></div>
+        <div id="trace-empty" class="empty hidden">No spans found for this trace.</div>
+        <div class="trace-layout">
+          <div id="trace-waterfall" class="waterfall"></div>
+          <aside id="trace-inspector" class="inspector hidden">
+            <div class="inspector-head">
+              <strong>Span inspector</strong>
+              <button type="button" id="trace-inspector-close" class="btn btn-ghost">Close</button>
+            </div>
+            <div id="trace-inspector-body"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="panel-services" class="panel" data-panel="services">
+        <div class="toolbar">
+          <label class="field">
+            <span>Range</span>
+            <select id="svc-range">
+              <option value="15m">15m</option>
+              <option value="1h" selected>1h</option>
+              <option value="6h">6h</option>
+              <option value="24h">24h</option>
+            </select>
+          </label>
+          <button type="button" id="svc-run" class="btn btn-primary">Refresh</button>
+        </div>
+        <div id="svc-error" class="banner banner-error hidden"></div>
+        <div id="svc-empty" class="empty hidden">No services reported in this window.</div>
+        <div class="graph-wrap">
+          <svg id="svc-graph" class="service-graph" viewBox="0 0 960 420" role="img" aria-label="Service dependency graph"></svg>
+        </div>
+        <div class="table-wrap">
+          <table id="svc-table" class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="service">Service</th>
+                <th data-sort="request_count">Requests</th>
+                <th data-sort="error_rate">Error rate</th>
+                <th data-sort="avg_duration_ms">Avg</th>
+                <th data-sort="p50_ms">p50</th>
+                <th data-sort="p95_ms">p95</th>
+                <th data-sort="p99_ms">p99</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-alerts" class="panel" data-panel="alerts">
+        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="split">
+          <div>
+            <div class="section-head">
+              <h2>Active alerts</h2>
+              <div id="alert-badges"></div>
+            </div>
+            <div id="alert-active-empty" class="empty">No pending or firing alerts.</div>
+            <div class="table-wrap">
+              <table id="alert-active" class="data-table hidden">
+                <thead>
+                  <tr>
+                    <th>State</th>
+                    <th>Rule</th>
+                    <th>Severity</th>
+                    <th>Value</th>
+                    <th>Group</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div class="section-head"><h2>Create rule</h2></div>
+            <form id="rule-form" class="rule-form">
+              <label class="field"><span>Name</span><input name="name" required placeholder="high error rate"></label>
+              <label class="field grow"><span>CQL query</span><input name="query" class="mono" required placeholder='logs severity>=error | count'></label>
+              <label class="field"><span>Target</span>
+                <select name="target"><option value="logs">logs</option><option value="spans">spans</option></select>
+              </label>
+              <label class="field"><span>Condition</span>
+                <select name="condition">
+                  <option value=">">&gt;</option>
+                  <option value=">=">&gt;=</option>
+                  <option value="<">&lt;</option>
+                  <option value="<=">&lt;=</option>
+                  <option value="==">==</option>
+                  <option value="!=">!=</option>
+                </select>
+              </label>
+              <label class="field"><span>Threshold</span><input name="threshold" type="number" step="any" value="0" required></label>
+              <label class="field"><span>Window</span><input name="window" value="5m"></label>
+              <label class="field"><span>Interval</span><input name="interval" value="30s"></label>
+              <label class="field"><span>For</span><input name="for" value="0s"></label>
+              <label class="field"><span>Cooldown</span><input name="cooldown" value="15m"></label>
+              <label class="field"><span>Severity</span>
+                <select name="severity">
+                  <option value="info">info</option>
+                  <option value="warning" selected>warning</option>
+                  <option value="critical">critical</option>
+                </select>
+              </label>
+              <label class="field grow"><span>Webhook URL</span><input name="webhook_url" placeholder="https://hooks.example/chronicle"></label>
+              <button type="submit" class="btn btn-primary">Create rule</button>
+            </form>
+            <div id="rule-error" class="banner banner-error hidden"></div>
+          </div>
+        </div>
+        <div class="section-head"><h2>Rules</h2></div>
+        <div id="rule-eval" class="banner hidden"></div>
+        <div id="rule-empty" class="empty">No alerting rules yet.</div>
+        <div class="table-wrap">
+          <table id="rule-table" class="data-table hidden">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Query</th>
+                <th>Condition</th>
+                <th>Severity</th>
+                <th>Enabled</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="section-head"><h2>Recent history</h2></div>
+        <div id="history-empty" class="empty">No alert transitions recorded.</div>
+        <div class="table-wrap">
+          <table id="history-table" class="data-table hidden">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Rule</th>
+                <th>Transition</th>
+                <th>Value</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="row-drawer" class="drawer hidden">
+    <div class="drawer-head">
+      <strong>Record detail</strong>
+      <button type="button" id="row-drawer-close" class="btn btn-ghost">Close</button>
+    </div>
+    <pre id="row-drawer-body" class="mono"></pre>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

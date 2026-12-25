@@ -27,9 +27,10 @@ Chronicle is organized as a modular Go binary:
 - **Live tail (`internal/tail`)** — fan-out broker with CQL-filtered SSE (`GET /v1/tail`) and WebSocket (`GET /v1/tail/ws`) streams fed by the ingest pipeline.
 - **Alerting (`internal/alert`)** — CQL alerting rules with pending/firing/resolved state, cooldown, HMAC-signed webhooks, and `/v1/alerts` HTTP endpoints.
 - **Metrics (`internal/metrics`)** — Prometheus self-metrics, component-aware `/healthz` and `/readyz` probes, and optional pprof handlers.
+- **Web UI (`internal/ui`)** — embedded dark-mode dashboard served from the Chronicle binary at `/`, with Log Explorer, Live Tail, Trace Waterfall, Service Map, and Alerts views.
 - **Version metadata (`internal/version`)** — build information injected at compile time.
 
-The current runtime opens the storage engine, starts the ingest pipeline, and serves `/healthz`, `/readyz`, `/metrics`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, `GET /v1/tail/ws`, and `/v1/alerts` rule and history routes. `/debug/pprof/` is mounted only when pprof is enabled. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush.
+The current runtime opens the storage engine, starts the ingest pipeline, and serves `/` (embedded Web UI), `/healthz`, `/readyz`, `/metrics`, `POST /v1/logs`, `POST /v1/spans`, `POST /v1/otlp/logs`, `POST /v1/otlp/traces`, `POST /v1/traces`, `GET`/`POST /v1/query`, `GET /v1/traces/{trace_id}`, `GET /v1/services`, `GET /v1/services/graph`, `GET /v1/stats`, `GET /v1/tail`, `GET /v1/tail/ws`, and `/v1/alerts` rule and history routes. `/debug/pprof/` is mounted only when pprof is enabled. OTLP/gRPC listens on `:4317` by default. Durable writes land in the WAL and are buffered in the memtable before columnar flush. After `chronicle serve`, open `http://localhost:8080/` to use the dashboard.
 
 ```
  clients ──► HTTP / gRPC ──► ingest ──► WAL + storage ──► query
@@ -96,6 +97,8 @@ PR 15 adds `internal/tail`, which fans accepted logs and spans out to live subsc
 PR 16 adds `internal/alert`, which stores CQL alerting rules, evaluates them on a schedule against the query engine, tracks pending/firing/resolved state per group, and delivers HMAC-signed webhook notifications. Rules persist in `rules.json` under the data directory. HTTP routes cover rule CRUD, on-demand evaluation, active alerts, and transition history. JSON responses omit webhook secrets.
 
 PR 17 adds `internal/metrics`, which scrapes Prometheus text metrics for HTTP, storage, ingest, live tail, alerting, and the Go runtime. `/healthz` reports process liveness, `/readyz` runs component checks and returns 503 while draining or when a check fails, and `/debug/pprof/` mounts only when `enable_pprof`, `CHRONICLE_ENABLE_PPROF`, or `--pprof` is set.
+
+PR 18 adds `internal/ui`, which embeds a self-contained dark-mode dashboard in the Chronicle binary with `embed.FS`. Opening `/` loads Log Explorer, Live Tail, Trace Waterfall, Service Map, and Alerts views that call the existing `/v1` APIs. Static assets are served from the same process with no external CDN or Node build step.
 
 ## License
 
