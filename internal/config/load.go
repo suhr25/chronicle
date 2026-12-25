@@ -41,6 +41,7 @@ func normalize(cfg *Config) {
 	cfg.Logging.Format = strings.ToLower(strings.TrimSpace(cfg.Logging.Format))
 	cfg.Server.HTTPAddr = strings.TrimSpace(cfg.Server.HTTPAddr)
 	cfg.Server.GRPCAddr = strings.TrimSpace(cfg.Server.GRPCAddr)
+	cfg.OTLP.GRPCAddr = strings.TrimSpace(cfg.OTLP.GRPCAddr)
 	cfg.Storage.DataDir = strings.TrimSpace(cfg.Storage.DataDir)
 
 	if cfg.Ingest.QueueCapacity <= 0 && cfg.Ingest.QueueDepth > 0 {

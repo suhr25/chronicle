@@ -18,6 +18,9 @@ func TestDefaultIsValid(t *testing.T) {
 	if cfg.Server.HTTPAddr != ":8080" {
 		t.Fatalf("HTTPAddr = %q, want :8080", cfg.Server.HTTPAddr)
 	}
+	if cfg.OTLP.GRPCAddr != ":4317" || !cfg.OTLP.GRPCEnabled || cfg.OTLP.MaxRecvMsgBytes != 4<<20 {
+		t.Fatalf("OTLP defaults = %+v", cfg.OTLP)
+	}
 	if cfg.Storage.WALSyncMode != WALSyncBatch {
 		t.Fatalf("WALSyncMode = %q, want %q", cfg.Storage.WALSyncMode, WALSyncBatch)
 	}
@@ -213,6 +216,42 @@ logging:
 	}
 }
 
+func TestLoadOTLPConfig(t *testing.T) {
+	path := writeTempConfig(t, `
+otlp:
+  grpc_addr: "127.0.0.1:14317"
+  grpc_enabled: false
+  max_recv_msg_bytes: 2MiB
+`)
+	cfg, err := Load(path, Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.OTLP.GRPCAddr != "127.0.0.1:14317" {
+		t.Fatalf("GRPCAddr = %q", cfg.OTLP.GRPCAddr)
+	}
+	if cfg.OTLP.GRPCEnabled {
+		t.Fatal("expected grpc_enabled false")
+	}
+	if cfg.OTLP.MaxRecvMsgBytes != 2<<20 {
+		t.Fatalf("MaxRecvMsgBytes = %d", cfg.OTLP.MaxRecvMsgBytes)
+	}
+}
+
+func TestEnvOTLPOverrides(t *testing.T) {
+	t.Setenv("CHRONICLE_OTLP_GRPC_ADDR", "127.0.0.1:24317")
+	t.Setenv("CHRONICLE_OTLP_GRPC_ENABLED", "false")
+	t.Setenv("CHRONICLE_OTLP_MAX_RECV_MSG_BYTES", "1MiB")
+
+	cfg, err := Load("", Overrides{})
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.OTLP.GRPCAddr != "127.0.0.1:24317" || cfg.OTLP.GRPCEnabled || cfg.OTLP.MaxRecvMsgBytes != 1<<20 {
+		t.Fatalf("OTLP env = %+v", cfg.OTLP)
+	}
+}
+
 func TestLoadNewIngestKnobs(t *testing.T) {
 	path := writeTempConfig(t, `
 ingest:
@@ -314,6 +353,16 @@ func TestValidateErrors(t *testing.T) {
 			name:   "same listen addrs",
 			mutate: func(c *Config) { c.Server.GRPCAddr = c.Server.HTTPAddr },
 			want:   "must be different",
+		},
+		{
+			name:   "otlp grpc matches http",
+			mutate: func(c *Config) { c.OTLP.GRPCAddr = c.Server.HTTPAddr },
+			want:   "otlp.grpc_addr",
+		},
+		{
+			name:   "zero otlp max recv",
+			mutate: func(c *Config) { c.OTLP.MaxRecvMsgBytes = 0 },
+			want:   "otlp.max_recv_msg_bytes",
 		},
 		{
 			name:   "non-positive timeout",

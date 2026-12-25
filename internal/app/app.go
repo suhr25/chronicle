@@ -84,6 +84,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	r.log.Info("chronicle started",
 		"http_addr", r.cfg.Server.HTTPAddr,
 		"grpc_addr", r.cfg.Server.GRPCAddr,
+		"otlp_grpc_addr", r.cfg.OTLP.GRPCAddr,
 		"data_dir", r.cfg.Storage.DataDir,
 	)
 
