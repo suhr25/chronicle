@@ -1,0 +1,38 @@
+# Chronicle sample configuration.
+# Precedence (lowest to highest): defaults, this file, CHRONICLE_* env vars, CLI flags.
+
+server:
+  # HTTP API listen address.
+  http_addr: ":8080"
+  # gRPC API listen address.
+  grpc_addr: ":9090"
+  # HTTP server timeouts.
+  read_timeout: 15s
+  write_timeout: 15s
+  idle_timeout: 60s
+  # Maximum time allowed for graceful shutdown.
+  shutdown_timeout: 30s
+
+storage:
+  # Directory for WAL segments, SSTables, and local metadata.
+  data_dir: "./data"
+  # WAL fsync policy: always | batch | none
+  wal_sync_mode: batch
+  # In-memory write buffer size before flush. Accepts bytes or sizes such as 64MiB.
+  memtable_size: 64MiB
+  # How long data is retained before it becomes eligible for deletion.
+  retention: 168h
+
+ingest:
+  # Maximum number of records accepted in a single ingest batch.
+  max_batch_size: 1000
+  # Depth of the in-process ingest queue.
+  queue_depth: 10000
+  # Maximum ingest rate in records per second. 0 disables rate limiting.
+  rate_limit: 0
+
+logging:
+  # Log verbosity: debug | info | warn | error
+  level: info
+  # Log encoding: json | text
+  format: json
