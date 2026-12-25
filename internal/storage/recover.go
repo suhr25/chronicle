@@ -15,18 +15,38 @@ func (e *Engine) recover() error {
 		return err
 	}
 
-	metas, err := block.ListBlocks(e.cfg.DataDir)
+	cat, err := loadCatalog(e.cfg.DataDir)
 	if err != nil {
-		return fmt.Errorf("storage: list blocks: %w", err)
+		return err
+	}
+
+	var metas []block.Meta
+	if cat != nil {
+		metas = make([]block.Meta, 0, len(cat.Blocks))
+		for _, id := range cat.Blocks {
+			meta, metaErr := readBlockMeta(e.cfg.DataDir, id)
+			if metaErr != nil {
+				return wrapBlockErr(id, metaErr)
+			}
+			metas = append(metas, meta)
+		}
+	} else {
+		metas, err = block.ListBlocks(e.cfg.DataDir)
+		if err != nil {
+			return fmt.Errorf("storage: list blocks: %w", err)
+		}
 	}
 
 	var maxFlushed uint64
+	if cat != nil {
+		maxFlushed = cat.MaxLSN
+	}
 	blocks := make([]*liveBlock, 0, len(metas))
 	for _, meta := range metas {
 		live, openErr := openLiveBlock(e.cfg.DataDir, meta)
 		if openErr != nil {
 			for _, blk := range blocks {
-				_ = blk.close()
+				_ = blk.release()
 			}
 			return wrapBlockErr(meta.ID, openErr)
 		}
@@ -37,6 +57,15 @@ func (e *Engine) recover() error {
 	}
 	e.blocks = blocks
 	e.lastFlushedLSN.Store(maxFlushed)
+
+	if cat != nil {
+		if orphanErr := removeOrphanBlocks(e.cfg.DataDir, cat.Blocks); orphanErr != nil {
+			return orphanErr
+		}
+	}
+	if persistErr := e.persistCatalogLocked(); persistErr != nil {
+		return persistErr
+	}
 
 	w, err := wal.Open(e.cfg.walOptions())
 	if err != nil {
@@ -68,6 +97,16 @@ func (e *Engine) recover() error {
 	return nil
 }
 
+func readBlockMeta(dataDir, id string) (block.Meta, error) {
+	reader, err := block.OpenBlock(blockPath(dataDir, id))
+	if err != nil {
+		return block.Meta{}, err
+	}
+	meta := reader.Meta()
+	_ = reader.Close()
+	return meta, nil
+}
+
 func cleanupTempBlocks(dataDir string) error {
 	root := blocksRoot(dataDir)
 	entries, err := os.ReadDir(root)
@@ -91,6 +130,44 @@ func cleanupTempBlocks(dataDir string) error {
 	if removed {
 		if err := syncDir(root); err != nil {
 			return fmt.Errorf("storage: sync blocks dir after temp cleanup: %w", err)
+		}
+	}
+	return nil
+}
+
+func removeOrphanBlocks(dataDir string, live []string) error {
+	keep := make(map[string]struct{}, len(live))
+	for _, id := range live {
+		keep[id] = struct{}{}
+	}
+	root := blocksRoot(dataDir)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("storage: read blocks dir: %w", err)
+	}
+	removed := false
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasSuffix(name, tmpSuffix) {
+			continue
+		}
+		if _, ok := keep[name]; ok {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(root, name)); err != nil {
+			return fmt.Errorf("storage: remove orphan block %s: %w", name, err)
+		}
+		removed = true
+	}
+	if removed {
+		if err := syncDir(root); err != nil {
+			return fmt.Errorf("storage: sync blocks dir after orphan cleanup: %w", err)
 		}
 	}
 	return nil

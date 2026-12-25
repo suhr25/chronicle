@@ -46,6 +46,24 @@ func (c Config) Validate() error {
 	if c.Storage.Retention <= 0 {
 		errs = append(errs, "storage.retention must be greater than 0")
 	}
+	if c.Storage.CompactionInterval < 0 {
+		errs = append(errs, "storage.compaction_interval must be greater than or equal to 0")
+	}
+	if c.Storage.CompactionMinBlocks <= 0 {
+		errs = append(errs, "storage.compaction_min_blocks must be greater than 0")
+	}
+	if c.Storage.CompactionMaxBlocks <= 0 {
+		errs = append(errs, "storage.compaction_max_blocks must be greater than 0")
+	}
+	if c.Storage.CompactionMaxBlocks < c.Storage.CompactionMinBlocks {
+		errs = append(errs, "storage.compaction_max_blocks must be greater than or equal to compaction_min_blocks")
+	}
+	if c.Storage.CompactionTargetBytes <= 0 {
+		errs = append(errs, "storage.compaction_target_bytes must be greater than 0")
+	}
+	if c.Storage.CompactionMaxSpan < 0 {
+		errs = append(errs, "storage.compaction_max_span must be greater than or equal to 0")
+	}
 
 	if c.Ingest.MaxBatchSize <= 0 {
 		errs = append(errs, "ingest.max_batch_size must be greater than 0")

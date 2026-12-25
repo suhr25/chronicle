@@ -43,9 +43,15 @@ func (s *Storage) Start(ctx context.Context) error {
 	}
 
 	eng, err := storage.Open(storage.Config{
-		DataDir:        s.cfg.DataDir,
-		FlushThreshold: int64(s.cfg.MemtableSize),
-		WALSyncMode:    s.cfg.WALSyncMode,
+		DataDir:               s.cfg.DataDir,
+		FlushThreshold:        int64(s.cfg.MemtableSize),
+		WALSyncMode:           s.cfg.WALSyncMode,
+		RetentionTTL:          s.cfg.Retention,
+		CompactionInterval:    s.cfg.CompactionInterval,
+		CompactionMinBlocks:   s.cfg.CompactionMinBlocks,
+		CompactionMaxBlocks:   s.cfg.CompactionMaxBlocks,
+		CompactionTargetBytes: int64(s.cfg.CompactionTargetBytes),
+		CompactionMaxSpan:     s.cfg.CompactionMaxSpan,
 	})
 	if err != nil {
 		return fmt.Errorf("open storage: %w", err)

@@ -73,6 +73,11 @@ func applyEnv(cfg *Config) error {
 	setString("STORAGE_WAL_SYNC_MODE", &cfg.Storage.WALSyncMode)
 	setByteSize("STORAGE_MEMTABLE_SIZE", &cfg.Storage.MemtableSize)
 	setDuration("STORAGE_RETENTION", &cfg.Storage.Retention)
+	setDuration("STORAGE_COMPACTION_INTERVAL", &cfg.Storage.CompactionInterval)
+	setInt("STORAGE_COMPACTION_MIN_BLOCKS", &cfg.Storage.CompactionMinBlocks)
+	setInt("STORAGE_COMPACTION_MAX_BLOCKS", &cfg.Storage.CompactionMaxBlocks)
+	setByteSize("STORAGE_COMPACTION_TARGET_BYTES", &cfg.Storage.CompactionTargetBytes)
+	setDuration("STORAGE_COMPACTION_MAX_SPAN", &cfg.Storage.CompactionMaxSpan)
 
 	setInt("INGEST_MAX_BATCH_SIZE", &cfg.Ingest.MaxBatchSize)
 	setInt("INGEST_QUEUE_DEPTH", &cfg.Ingest.QueueDepth)

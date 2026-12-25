@@ -41,10 +41,15 @@ type rawServerConfig struct {
 }
 
 type rawStorageConfig struct {
-	DataDir      *string       `yaml:"data_dir"`
-	WALSyncMode  *string       `yaml:"wal_sync_mode"`
-	MemtableSize *ByteSize     `yaml:"memtable_size"`
-	Retention    *durationNode `yaml:"retention"`
+	DataDir               *string       `yaml:"data_dir"`
+	WALSyncMode           *string       `yaml:"wal_sync_mode"`
+	MemtableSize          *ByteSize     `yaml:"memtable_size"`
+	Retention             *durationNode `yaml:"retention"`
+	CompactionInterval    *durationNode `yaml:"compaction_interval"`
+	CompactionMinBlocks   *int          `yaml:"compaction_min_blocks"`
+	CompactionMaxBlocks   *int          `yaml:"compaction_max_blocks"`
+	CompactionTargetBytes *ByteSize     `yaml:"compaction_target_bytes"`
+	CompactionMaxSpan     *durationNode `yaml:"compaction_max_span"`
 }
 
 func applyRaw(cfg *Config, raw rawConfig) {
@@ -77,6 +82,21 @@ func applyRaw(cfg *Config, raw rawConfig) {
 	}
 	if raw.Storage.Retention != nil {
 		cfg.Storage.Retention = raw.Storage.Retention.value
+	}
+	if raw.Storage.CompactionInterval != nil {
+		cfg.Storage.CompactionInterval = raw.Storage.CompactionInterval.value
+	}
+	if raw.Storage.CompactionMinBlocks != nil {
+		cfg.Storage.CompactionMinBlocks = *raw.Storage.CompactionMinBlocks
+	}
+	if raw.Storage.CompactionMaxBlocks != nil {
+		cfg.Storage.CompactionMaxBlocks = *raw.Storage.CompactionMaxBlocks
+	}
+	if raw.Storage.CompactionTargetBytes != nil {
+		cfg.Storage.CompactionTargetBytes = *raw.Storage.CompactionTargetBytes
+	}
+	if raw.Storage.CompactionMaxSpan != nil {
+		cfg.Storage.CompactionMaxSpan = raw.Storage.CompactionMaxSpan.value
 	}
 	cfg.Logging.Level = firstNonEmpty(raw.Logging.Level, cfg.Logging.Level)
 	cfg.Logging.Format = firstNonEmpty(raw.Logging.Format, cfg.Logging.Format)

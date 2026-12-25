@@ -32,10 +32,15 @@ type ServerConfig struct {
 
 // StorageConfig controls local persistence.
 type StorageConfig struct {
-	DataDir      string        `yaml:"data_dir"`
-	WALSyncMode  string        `yaml:"wal_sync_mode"`
-	MemtableSize ByteSize      `yaml:"memtable_size"`
-	Retention    time.Duration `yaml:"retention"`
+	DataDir               string        `yaml:"data_dir"`
+	WALSyncMode           string        `yaml:"wal_sync_mode"`
+	MemtableSize          ByteSize      `yaml:"memtable_size"`
+	Retention             time.Duration `yaml:"retention"`
+	CompactionInterval    time.Duration `yaml:"compaction_interval"`
+	CompactionMinBlocks   int           `yaml:"compaction_min_blocks"`
+	CompactionMaxBlocks   int           `yaml:"compaction_max_blocks"`
+	CompactionTargetBytes ByteSize      `yaml:"compaction_target_bytes"`
+	CompactionMaxSpan     time.Duration `yaml:"compaction_max_span"`
 }
 
 // IngestConfig controls ingest admission.
@@ -72,10 +77,15 @@ func Default() Config {
 			ShutdownTimeout: 30 * time.Second,
 		},
 		Storage: StorageConfig{
-			DataDir:      "./data",
-			WALSyncMode:  WALSyncBatch,
-			MemtableSize: 64 << 20, // 64MiB
-			Retention:    168 * time.Hour,
+			DataDir:               "./data",
+			WALSyncMode:           WALSyncBatch,
+			MemtableSize:          64 << 20, // 64MiB
+			Retention:             168 * time.Hour,
+			CompactionInterval:    5 * time.Minute,
+			CompactionMinBlocks:   2,
+			CompactionMaxBlocks:   8,
+			CompactionTargetBytes: 64 << 20,
+			CompactionMaxSpan:     24 * time.Hour,
 		},
 		Ingest: IngestConfig{
 			MaxBatchSize: 1000,

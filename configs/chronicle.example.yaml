@@ -22,6 +22,15 @@ storage:
   memtable_size: 64MiB
   # How long data is retained before it becomes eligible for deletion.
   retention: 168h
+  # Background compaction period. 0 disables the compaction ticker.
+  compaction_interval: 5m
+  # Smallest and largest groups of blocks merged in one compaction pass.
+  compaction_min_blocks: 2
+  compaction_max_blocks: 8
+  # Preferred compacted block size. Accepts bytes or sizes such as 64MiB.
+  compaction_target_bytes: 64MiB
+  # Maximum time span of a compacted block.
+  compaction_max_span: 24h
 
 ingest:
   # Maximum number of records accepted in a single ingest batch.

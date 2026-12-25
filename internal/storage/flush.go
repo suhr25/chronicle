@@ -110,14 +110,18 @@ func (e *Engine) flushSnapshot(snap *memtable.Snapshot) error {
 		diskBytes: blockDiskBytes(dir, reader.Meta()),
 	}
 
+	live.refs.Store(1)
+	live.dir = dir
+
 	e.viewMu.Lock()
 	e.blocks = append(e.blocks, live)
 	e.mem.MarkFlushed(snap.ID)
 	if snap.MaxLSN > e.lastFlushedLSN.Load() {
 		e.lastFlushedLSN.Store(snap.MaxLSN)
 	}
+	persistErr := e.persistCatalogLocked()
 	e.viewMu.Unlock()
-	return nil
+	return persistErr
 }
 
 func (e *Engine) markFlushed(id uint64, maxLSN uint64) {
@@ -126,6 +130,7 @@ func (e *Engine) markFlushed(id uint64, maxLSN uint64) {
 	if maxLSN > e.lastFlushedLSN.Load() {
 		e.lastFlushedLSN.Store(maxLSN)
 	}
+	_ = e.persistCatalogLocked()
 	e.viewMu.Unlock()
 }
 
